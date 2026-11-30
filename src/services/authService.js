@@ -1,6 +1,8 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { createHash, randomBytes, randomUUID } = require('node:crypto');
+const { emTransacao } = require('../db/transacao');
+const { registrarAuditoria } = require('./auditoria');
 const { erroValidacao, erroNaoAutorizado } = require('../utils/errors');
 
 const validadeRefresh = 7 * 24 * 60 * 60 * 1000;
@@ -31,9 +33,14 @@ function criarServicoAuth(db) {
     }
     const usuario = db.prepare('SELECT * FROM usuarios WHERE email = ?').get(email);
     if (!usuario || !bcrypt.compareSync(senha, usuario.senha_hash)) {
+      registrarAuditoria(db, usuario?.id, 'LOGIN', { resultado: 'RECUSADO' });
       throw erroNaoAutorizado('E-mail ou senha inválidos.');
     }
-    return criarSessao(usuario);
+    return emTransacao(db, () => {
+      const sessao = criarSessao(usuario);
+      registrarAuditoria(db, usuario.id, 'LOGIN', { resultado: 'APROVADO' });
+      return sessao;
+    });
   };
 
   const revogar = (refreshToken) => db.prepare(

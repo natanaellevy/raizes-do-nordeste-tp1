@@ -4,6 +4,8 @@
 // Fidelidade: os pontos NÃO são dados aqui. Eles são dados pelo endpoint
 // PUT /clientes/{id}/fidelidade/ganhar, 1 ponto por item, uma só vez
 // por pedido (a tabela fidelidade_movimentos trava o pedido_id).
+const { emTransacao } = require('../db/transacao');
+const { registrarAuditoria } = require('./auditoria');
 const { erroValidacao, erroNaoEncontrado, erroConflito } = require('../utils/errors');
 
 const CANAIS = ['APP', 'TOTEM', 'BALCAO', 'PICKUP', 'WEB'];
@@ -66,13 +68,20 @@ function criarServicoPedidos(db) {
     return buscarPorId(pedidoId);
   };
 
-  const atualizarStatus = (id, status) => {
+  const atualizarStatus = (id, status, usuario) => {
     if (!STATUS.includes(status)) {
       throw erroValidacao('status deve ser CRIADO, PREPARANDO, PRONTO, ENTREGUE ou CANCELADO.');
     }
-    buscarPorId(id);
-    db.prepare('UPDATE pedidos SET status = ? WHERE id = ?').run(status, id);
-    return buscarPorId(id);
+    return emTransacao(db, () => {
+      const pedido = buscarPorId(id);
+      db.prepare('UPDATE pedidos SET status = ? WHERE id = ?').run(status, id);
+      if (status === 'CANCELADO' && pedido.status !== status) {
+        registrarAuditoria(db, usuario.id, 'CANCELAR_PEDIDO', {
+          pedido_id: pedido.id, status_anterior: pedido.status, status,
+        });
+      }
+      return buscarPorId(id);
+    });
   };
 
   return { listar, buscarPorId, criar, atualizarStatus, CANAIS, STATUS };

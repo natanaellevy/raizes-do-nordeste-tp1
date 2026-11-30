@@ -1,4 +1,6 @@
 // Serviço de clientes: cadastro e fidelidade (pontos).
+const { emTransacao } = require('../db/transacao');
+const { registrarAuditoria } = require('./auditoria');
 const { erroValidacao, erroNaoEncontrado, erroConflito } = require('../utils/errors');
 
 function criarServicoClientes(db) {
@@ -33,7 +35,7 @@ function criarServicoClientes(db) {
   // Ganhar pontos: 1 ponto por item da compra, uma só vez por pedido.
   // O pedido_id fica travado na tabela fidelidade_movimentos (UNIQUE):
   // tentar ganhar de novo com o mesmo pedido volta 409.
-  const ganhar = (id, { pedido_id, quantidade }) => {
+  const ganhar = (id, { pedido_id, quantidade }, usuario) => emTransacao(db, () => {
     const cliente = buscarPorId(id);
     if (!pedido_id) throw erroValidacao('pedido_id é obrigatório.');
     if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
@@ -51,11 +53,12 @@ function criarServicoClientes(db) {
     db.prepare(
       "INSERT INTO fidelidade_movimentos (cliente_id, pedido_id, tipo, pontos, saldo_apos) VALUES (?, ?, 'GANHAR', ?, ?)"
     ).run(id, pedido_id, quantidade, novoSaldo);
+    registrarAuditoria(db, usuario.id, 'FIDELIDADE_GANHAR', { cliente_id: cliente.id, pontos: quantidade, saldo_apos: novoSaldo, pedido_id });
     return { clienteId: cliente.id, pedidoId: pedido_id, pontosGanhos: quantidade, pontos: novoSaldo };
-  };
+  });
 
   // Resgatar pontos: o saldo nunca pode ficar negativo.
-  const resgatar = (id, { quantidade }) => {
+  const resgatar = (id, { quantidade }, usuario) => emTransacao(db, () => {
     const cliente = buscarPorId(id);
     if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
     if (cliente.pontos < quantidade) {
@@ -66,8 +69,9 @@ function criarServicoClientes(db) {
     db.prepare(
       "INSERT INTO fidelidade_movimentos (cliente_id, pedido_id, tipo, pontos, saldo_apos) VALUES (?, NULL, 'RESGATAR', ?, ?)"
     ).run(id, quantidade, novoSaldo);
+    registrarAuditoria(db, usuario.id, 'FIDELIDADE_RESGATAR', { cliente_id: cliente.id, pontos: quantidade, saldo_apos: novoSaldo });
     return { clienteId: cliente.id, pontosResgatados: quantidade, pontos: novoSaldo };
-  };
+  });
 
   return { listar, criar, buscarPorId, fidelidade, ganhar, resgatar };
 }

@@ -57,12 +57,12 @@ function criarControladores(db, servicos) {
     },
     ganhar: (req, res, next) => {
       try {
-        return res.json(servicos.clientes.ganhar(req.params.id, req.body));
+        return res.json(servicos.clientes.ganhar(req.params.id, req.body, req.usuario));
       } catch (e) { return next(e); }
     },
     resgatar: (req, res, next) => {
       try {
-        return res.json(servicos.clientes.resgatar(req.params.id, req.body));
+        return res.json(servicos.clientes.resgatar(req.params.id, req.body, req.usuario));
       } catch (e) { return next(e); }
     },
   };
@@ -136,7 +136,7 @@ function criarControladores(db, servicos) {
     },
     atualizarStatus: (req, res, next) => {
       try {
-        return res.json(servicos.pedidos.atualizarStatus(req.params.id, req.body.status));
+        return res.json(servicos.pedidos.atualizarStatus(req.params.id, req.body.status, req.usuario));
       } catch (e) { return next(e); }
     },
   };
