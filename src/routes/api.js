@@ -1,0 +1,50 @@
+// Rotas: só dizem qual verbo e endereço chamam qual controlador.
+// Criar produto e mexer no estoque exigem ADMIN ou GERENTE.
+const express = require('express');
+const { autenticar, exigirPerfil } = require('../middleware/auth');
+
+function criarRotas(controladores) {
+  const router = express.Router();
+  router.use(autenticar);
+
+  // Produtos
+  router.get('/produtos', controladores.produtos.listar);
+  router.post('/produtos', exigirPerfil('ADMIN', 'GERENTE'), controladores.produtos.criar);
+  router.post('/produtos/:id/estoque', exigirPerfil('ADMIN', 'GERENTE'), controladores.produtos.movimentarEstoque);
+
+  // Clientes e fidelidade
+  router.get('/clientes', controladores.clientes.listar);
+  router.post('/clientes', controladores.clientes.criar);
+  router.get('/clientes/:id/fidelidade', controladores.clientes.fidelidade);
+  router.put('/clientes/:id/fidelidade/ganhar', controladores.clientes.ganhar);
+  router.put('/clientes/:id/fidelidade/resgatar', controladores.clientes.resgatar);
+
+  // Artesãos. A rota da tabela é /artesãos, mas o Express 4 compara o
+  // caminho codificado (%C3%A3) com o padrão e nunca casa o acento, por
+  // isso o mesmo controlador também responde em /artesaos (sem acento),
+  // que é o endereço que os clientes HTTP realmente alcançam.
+  router.get('/artesãos', controladores.artesaos.listar);
+  router.post('/artesãos', exigirPerfil('ADMIN', 'GERENTE'), controladores.artesaos.criar);
+  router.get('/artesaos', controladores.artesaos.listar);
+  router.post('/artesaos', exigirPerfil('ADMIN', 'GERENTE'), controladores.artesaos.criar);
+
+  // Unidades
+  router.post('/unidades', exigirPerfil('ADMIN', 'GERENTE'), controladores.unidades.criar);
+
+  // Feiras e posts
+  router.post('/feiras', exigirPerfil('ADMIN', 'GERENTE'), controladores.feiras.criar);
+  router.post('/posts', exigirPerfil('ADMIN', 'GERENTE'), controladores.posts.criar);
+
+  // Pedidos
+  router.get('/pedidos', controladores.pedidos.listar);
+  router.post('/pedidos', controladores.pedidos.criar);
+  router.put('/pedidos/:id/status', controladores.pedidos.atualizarStatus);
+
+  // Pagamentos (mock)
+  router.get('/pagamentos', controladores.pagamentos.listar);
+  router.post('/pagamentos', controladores.pagamentos.criar);
+
+  return router;
+}
+
+module.exports = { criarRotas };
