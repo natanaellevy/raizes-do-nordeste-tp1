@@ -13,6 +13,8 @@ const { criarServicoFeiras } = require('./services/feirasService');
 const { criarServicoPosts } = require('./services/postsService');
 const { criarServicoUnidades } = require('./services/unidadesService');
 const { criarControladores } = require('./controllers/controllers');
+const { criarServicoAuth } = require('./services/authService');
+const { criarControladorAuth } = require('./controllers/authController');
 const { criarRotaAuth } = require('./routes/auth');
 const { criarRotas } = require('./routes/api');
 const { tratarErro } = require('./utils/errors');
@@ -39,7 +41,7 @@ function createApp(caminhoBanco) {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
   app.get('/openapi.json', (req, res) => res.json(openapi));
-  app.use('/auth', criarRotaAuth(db));
+  app.use('/auth', criarRotaAuth(criarControladorAuth(criarServicoAuth(db))));
   app.use('/', criarRotas(controladores));
 
   // Erro 404 para rota desconhecida, no mesmo formato padrão.

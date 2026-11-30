@@ -1,5 +1,31 @@
 // OpenAPI / Swagger: documenta os endpoints que existem de verdade no MVP.
 // Se um endpoint não está aqui, ele não foi implementado.
+const erro = (description) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } },
+});
+const corpoRefresh = {
+  required: true,
+  content: { 'application/json': { schema: {
+    type: 'object',
+    required: ['refreshToken'],
+    properties: { refreshToken: { type: 'string' } },
+  } } },
+};
+const respostaSessao = {
+  description: 'JWT de acesso (8 horas), refresh token (7 dias) e usuário.',
+  content: { 'application/json': { schema: {
+    type: 'object',
+    properties: {
+      token: { type: 'string' },
+      refreshToken: { type: 'string' },
+      usuario: { type: 'object', properties: {
+        id: { type: 'integer' }, nome: { type: 'string' }, perfil: { type: 'string' },
+      } },
+    },
+  } } },
+};
+
 const openapi = {
   openapi: '3.0.0',
   info: {
@@ -105,7 +131,32 @@ const openapi = {
         summary: 'Login, devolve o token JWT',
         security: [],
         requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { email: { type: 'string' }, senha: { type: 'string' } }, required: ['email', 'senha'] } } } },
-        responses: { 200: { description: 'Login ok, com token e usuário.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 401: { description: 'E-mail ou senha inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } },
+        responses: { 200: respostaSessao, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 401: { description: 'E-mail ou senha inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } },
+      },
+    },
+    '/auth/refresh': {
+      post: {
+        summary: 'Renova o JWT e substitui o refresh token',
+        security: [],
+        requestBody: corpoRefresh,
+        responses: {
+          200: respostaSessao,
+          400: erro('Refresh token ausente.'),
+          401: erro('Refresh token inválido, expirado ou revogado.'),
+        },
+      },
+    },
+    '/auth/logout': {
+      post: {
+        summary: 'Revoga o refresh token da sessão',
+        description: 'O JWT de acesso continua válido até expirar.',
+        security: [],
+        requestBody: corpoRefresh,
+        responses: {
+          204: { description: 'Sessão encerrada.' },
+          400: erro('Refresh token ausente.'),
+          401: erro('Refresh token inválido, expirado ou revogado.'),
+        },
       },
     },
     '/produtos': {

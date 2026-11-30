@@ -19,6 +19,12 @@ function criarBanco(caminho) {
       senha_hash TEXT NOT NULL,
       perfil TEXT NOT NULL CHECK (perfil IN ('ADMIN','GERENTE','CLIENTE'))
     );
+    CREATE TABLE IF NOT EXISTS sessoes_refresh (
+      token_hash TEXT PRIMARY KEY,
+      usuario_id INTEGER NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
+      expira_em INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS sessoes_refresh_expira_em ON sessoes_refresh(expira_em);
     CREATE TABLE IF NOT EXISTS produtos (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nome TEXT NOT NULL,
