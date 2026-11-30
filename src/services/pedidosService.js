@@ -42,6 +42,8 @@ function criarServicoPedidos(db) {
     const cliente = db.prepare('SELECT * FROM clientes WHERE id = ?').get(cliente_id);
     if (!cliente) throw erroNaoEncontrado('Cliente não encontrado.');
 
+    // Regra futura: validar vigência e elegibilidade da campanha antes de
+    // fechar o total e registrar o desconto aplicado no pedido.
     // Confere tudo antes de gravar: produto existe e tem estoque.
     let total = 0;
     const itensValidados = itens.map((item) => {

@@ -121,6 +121,14 @@ Login de exemplo (criado pelo seed): `admin@raizes.com.br` / `admin123`.
 Outros usuários do seed: `gerente@raizes.com.br` e `cliente@raizes.com.br`,
 com a mesma senha. Troque a senha e o JWT_SECRET antes de usar de verdade.
 
+## Promoções e campanhas futuras
+
+Uma etapa futura poderá definir vigência, unidades e produtos participantes,
+critérios de elegibilidade e ordem de aplicação de descontos. A regra deverá
+calcular o desconto antes de confirmar o pedido e registrar o valor aplicado
+para consulta posterior. O fluxo atual calcula o total pelos preços dos itens
+e usa pagamento exclusivamente simulado, com aprovação e recusa de teste.
+
 ## Testes
 
 Com Node.js 22 ou superior, rode na raiz do repositório:
