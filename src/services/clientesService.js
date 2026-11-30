@@ -1,7 +1,7 @@
 // Serviço de clientes: cadastro e fidelidade (pontos).
 const { emTransacao } = require('../db/transacao');
 const { registrarAuditoria } = require('./auditoria');
-const { erroValidacao, erroNaoEncontrado, erroConflito } = require('../utils/errors');
+const { erroValidacao, erroNaoEncontrado, erroConflito, erroProibido } = require('../utils/errors');
 
 function criarServicoClientes(db) {
   const listar = (page, limit, offset) => {
@@ -26,6 +26,61 @@ function criarServicoClientes(db) {
     return cliente;
   };
 
+  const finalidade = 'Acumular e resgatar pontos no programa de fidelidade.';
+  const consentimentoAtivo = db.prepare(
+    'SELECT 1 FROM fidelidade_consentimentos WHERE cliente_id = ? AND revogado_em IS NULL'
+  );
+
+  function exigirConsentimento(id) {
+    if (!consentimentoAtivo.get(id)) {
+      throw erroProibido('É necessário ter consentimento ativo para ganhar ou resgatar pontos.');
+    }
+  }
+
+  function autorizarConsentimento(id, usuario) {
+    const cliente = buscarPorId(id);
+    if (usuario.perfil === 'CLIENTE') {
+      const conta = db.prepare('SELECT email FROM usuarios WHERE id = ?').get(usuario.id);
+      const clientesComEmail = db.prepare('SELECT id FROM clientes WHERE email = ?').all(conta?.email ?? null);
+      if (clientesComEmail.length !== 1 || clientesComEmail[0].id !== cliente.id) {
+        throw erroProibido('Você só pode acessar o consentimento do seu cadastro de cliente.');
+      }
+    }
+    return cliente.id;
+  }
+
+  function consultarConsentimento(id) {
+    const registro = db.prepare(
+      `SELECT finalidade, concedido_em, revogado_em
+         FROM fidelidade_consentimentos WHERE cliente_id = ? ORDER BY id DESC LIMIT 1`
+    ).get(id);
+    return {
+      cliente_id: id,
+      finalidade,
+      concedido_em: null,
+      revogado_em: null,
+      ...registro,
+      ativo: Boolean(registro && !registro.revogado_em),
+    };
+  }
+
+  const consentimento = (id, usuario) => consultarConsentimento(autorizarConsentimento(id, usuario));
+
+  const registrarConsentimento = (id, corpo, usuario) => emTransacao(db, () => {
+    const clienteId = autorizarConsentimento(id, usuario);
+    if (corpo?.aceito !== true) throw erroValidacao('Informe aceito como true para conceder o consentimento.');
+    if (consentimentoAtivo.get(clienteId)) throw erroConflito('O consentimento já está ativo.');
+    db.prepare('INSERT INTO fidelidade_consentimentos (cliente_id, finalidade) VALUES (?, ?)')
+      .run(clienteId, finalidade);
+    return consultarConsentimento(clienteId);
+  });
+
+  const revogarConsentimento = (id, usuario) => emTransacao(db, () => {
+    const clienteId = autorizarConsentimento(id, usuario);
+    db.prepare(`UPDATE fidelidade_consentimentos SET revogado_em = datetime('now')
+      WHERE cliente_id = ? AND revogado_em IS NULL`).run(clienteId);
+  });
+
   // Fidelidade: consultar o saldo de pontos do cliente.
   const fidelidade = (id) => {
     const cliente = buscarPorId(id);
@@ -37,6 +92,7 @@ function criarServicoClientes(db) {
   // tentar ganhar de novo com o mesmo pedido volta 409.
   const ganhar = (id, { pedido_id, quantidade }, usuario) => emTransacao(db, () => {
     const cliente = buscarPorId(id);
+    exigirConsentimento(cliente.id);
     if (!pedido_id) throw erroValidacao('pedido_id é obrigatório.');
     if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
     const pedido = db.prepare('SELECT * FROM pedidos WHERE id = ?').get(pedido_id);
@@ -60,6 +116,7 @@ function criarServicoClientes(db) {
   // Resgatar pontos: o saldo nunca pode ficar negativo.
   const resgatar = (id, { quantidade }, usuario) => emTransacao(db, () => {
     const cliente = buscarPorId(id);
+    exigirConsentimento(cliente.id);
     if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
     if (cliente.pontos < quantidade) {
       throw erroConflito(`Saldo insuficiente. Saldo atual: ${cliente.pontos} pontos.`);
@@ -73,7 +130,7 @@ function criarServicoClientes(db) {
     return { clienteId: cliente.id, pontosResgatados: quantidade, pontos: novoSaldo };
   });
 
-  return { listar, criar, buscarPorId, fidelidade, ganhar, resgatar };
+  return { listar, criar, buscarPorId, fidelidade, ganhar, resgatar, consentimento, registrarConsentimento, revogarConsentimento };
 }
 
 module.exports = { criarServicoClientes };

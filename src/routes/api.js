@@ -20,6 +20,9 @@ function criarRotas(controladores) {
   router.get('/clientes', controladores.clientes.listar);
   router.post('/clientes', controladores.clientes.criar);
   router.get('/clientes/:id/fidelidade', controladores.clientes.fidelidade);
+  router.get('/clientes/:id/fidelidade/consentimento', controladores.clientes.consentimento);
+  router.post('/clientes/:id/fidelidade/consentimento', controladores.clientes.registrarConsentimento);
+  router.delete('/clientes/:id/fidelidade/consentimento', controladores.clientes.revogarConsentimento);
   router.put('/clientes/:id/fidelidade/ganhar', controladores.clientes.ganhar);
   router.put('/clientes/:id/fidelidade/resgatar', controladores.clientes.resgatar);
 

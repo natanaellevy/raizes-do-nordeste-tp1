@@ -55,6 +55,22 @@ function criarControladores(db, servicos) {
         return res.json(servicos.clientes.fidelidade(req.params.id));
       } catch (e) { return next(e); }
     },
+    consentimento: (req, res, next) => {
+      try {
+        return res.json(servicos.clientes.consentimento(req.params.id, req.usuario));
+      } catch (erro) { return next(erro); }
+    },
+    registrarConsentimento: (req, res, next) => {
+      try {
+        return res.status(201).json(servicos.clientes.registrarConsentimento(req.params.id, req.body, req.usuario));
+      } catch (erro) { return next(erro); }
+    },
+    revogarConsentimento: (req, res, next) => {
+      try {
+        servicos.clientes.revogarConsentimento(req.params.id, req.usuario);
+        return res.sendStatus(204);
+      } catch (erro) { return next(erro); }
+    },
     ganhar: (req, res, next) => {
       try {
         return res.json(servicos.clientes.ganhar(req.params.id, req.body, req.usuario));

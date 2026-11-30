@@ -47,6 +47,16 @@ const respostaSessao = {
   } } },
 };
 
+const respostaConsentimento = (description) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/Consentimento' } } },
+});
+const errosConsentimento = {
+  401: erro('Token inválido ou ausente.'),
+  403: erro('Usuário sem acesso ao cadastro.'),
+  404: erro('Cliente não encontrado.'),
+};
+
 const openapi = {
   openapi: '3.0.0',
   info: {
@@ -70,6 +80,16 @@ const openapi = {
               mensagem: { type: 'string', example: 'nome é obrigatório.' },
             },
           },
+        },
+      },
+      Consentimento: {
+        type: 'object',
+        properties: {
+          cliente_id: { type: 'integer' },
+          finalidade: { type: 'string' },
+          concedido_em: { type: 'string', nullable: true, description: 'Data e hora em UTC.' },
+          revogado_em: { type: 'string', nullable: true, description: 'Data e hora em UTC.' },
+          ativo: { type: 'boolean' },
         },
       },
       Usuario: {
@@ -232,11 +252,32 @@ const openapi = {
     '/clientes/{id}/fidelidade': {
       get: { summary: 'Consulta o saldo de pontos do cliente', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'Saldo de pontos.' }, 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
+    '/clientes/{id}/fidelidade/consentimento': {
+      parameters: [parametroId],
+      get: {
+        summary: 'Consulta o consentimento de fidelidade',
+        responses: { 200: respostaConsentimento('Estado atual do consentimento.'), ...errosConsentimento },
+      },
+      post: {
+        summary: 'Registra a aceitação da finalidade de acumular e resgatar pontos',
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object', required: ['aceito'], properties: { aceito: { type: 'boolean', enum: [true] } },
+        } } } },
+        responses: {
+          201: respostaConsentimento('Consentimento registrado.'), ...errosConsentimento,
+          400: erro('Aceitação explícita obrigatória.'), 409: erro('Já existe consentimento ativo.'),
+        },
+      },
+      delete: {
+        summary: 'Revoga o consentimento de fidelidade',
+        responses: { 204: { description: 'Cliente sem consentimento ativo.' }, ...errosConsentimento },
+      },
+    },
     '/clientes/{id}/fidelidade/ganhar': {
-      put: { summary: 'Ganha pontos por uma compra (1 por item, uma só vez por pedido)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' }, quantidade: { type: 'integer' } }, required: ['pedido_id', 'quantidade'] } } } }, responses: { 200: { description: 'Pontos ganhos, com saldo atualizado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente ou pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Esse pedido já gerou pontos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      put: { summary: 'Ganha pontos por uma compra (1 por item, uma só vez por pedido)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' }, quantidade: { type: 'integer' } }, required: ['pedido_id', 'quantidade'] } } } }, responses: { 200: { description: 'Pontos ganhos, com saldo atualizado.' }, 403: erro('Consentimento de fidelidade ativo é obrigatório.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente ou pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Esse pedido já gerou pontos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/clientes/{id}/fidelidade/resgatar': {
-      put: { summary: 'Resgata pontos (o saldo nunca fica negativo)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { quantidade: { type: 'integer' } }, required: ['quantidade'] } } } }, responses: { 200: { description: 'Pontos resgatados, com saldo atualizado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Saldo insuficiente.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      put: { summary: 'Resgata pontos (o saldo nunca fica negativo)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { quantidade: { type: 'integer' } }, required: ['quantidade'] } } } }, responses: { 200: { description: 'Pontos resgatados, com saldo atualizado.' }, 403: erro('Consentimento de fidelidade ativo é obrigatório.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Saldo insuficiente.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/artesãos': {
       get: { summary: 'Lista artesãos, com paginação', responses: { 200: { description: 'Lista paginada.' } } },

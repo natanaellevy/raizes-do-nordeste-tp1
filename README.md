@@ -10,7 +10,7 @@ pagamento simulado (mock), status do pedido, estoque, fidelidade,
 artesãos, feiras, posts e unidades. Todos os 19 endpoints da tabela
 do rascunho estão implementados.
 
-Endpoints implementados (25):
+Endpoints da base anterior ao Bloco 2 (25):
 
 | Verbo | Rota | O que faz |
 | --- | --- | --- |
@@ -68,6 +68,21 @@ dados pelo endpoint ganhar, 1 por item, uma só vez por pedido: tentar
 ganhar de novo com o mesmo pedido volta 409. Resgatar mais pontos que
 o saldo também volta 409. Pagamento negado no mock: mandar
 `simularRecusa: true`, volta 402.
+
+## Consentimento de fidelidade (LGPD)
+
+A finalidade é acumular e resgatar pontos no programa. O consentimento fica
+associado ao cadastro do cliente com as datas de concessão e revogação, em UTC.
+O cliente autenticado pode gerenciar o próprio cadastro quando o e-mail da
+conta identifica um único cliente. ADMIN e GERENTE podem registrar a decisão
+expressa do titular em atendimento.
+
+- `GET /clientes/{id}/fidelidade/consentimento` consulta a finalidade e o estado atual (200).
+- `POST /clientes/{id}/fidelidade/consentimento` com `{"aceito":true}` registra a concessão (201). Uma concessão já ativa retorna 409.
+- `DELETE /clientes/{id}/fidelidade/consentimento` revoga a concessão (204), inclusive em chamadas repetidas.
+
+Ganhar ou resgatar pontos sem consentimento ativo retorna 403. A revogação
+preserva o saldo e o histórico de concessões e movimentos.
 
 ## Como rodar
 

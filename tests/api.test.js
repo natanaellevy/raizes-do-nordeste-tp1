@@ -155,6 +155,8 @@ test('13. criar artesão sem nome devolve 400', async () => {
 });
 
 test('14. ganhar pontos e resgatar devolve 200 com saldo certo', async () => {
+  const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
+  assert.ok([201, 409].includes(consentimento.status));
   const pedido = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'TOTEM', itens: [{ produto_id: 1, quantidade: 2 }],
   });
@@ -172,6 +174,8 @@ test('14. ganhar pontos e resgatar devolve 200 com saldo certo', async () => {
 });
 
 test('15. ganhar pontos do mesmo pedido duas vezes devolve 409', async () => {
+  const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
+  assert.ok([201, 409].includes(consentimento.status));
   const pedido = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'APP', itens: [{ produto_id: 1, quantidade: 1 }],
   });
@@ -187,6 +191,8 @@ test('15. ganhar pontos do mesmo pedido duas vezes devolve 409', async () => {
 });
 
 test('16. resgatar mais pontos que o saldo devolve 409', async () => {
+  const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
+  assert.ok([201, 409].includes(consentimento.status));
   const r = await chamar('PUT', '/clientes/1/fidelidade/resgatar', { quantidade: 999 });
   assert.equal(r.status, 409);
   assert.equal(r.json.erro.codigo, 'CONFLITO');
