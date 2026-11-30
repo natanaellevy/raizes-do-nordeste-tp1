@@ -10,11 +10,15 @@ pagamento simulado (mock), status do pedido, estoque, fidelidade,
 artesãos, feiras, posts e unidades. Todos os 19 endpoints da tabela
 do rascunho estão implementados.
 
-Endpoints implementados (19):
+Endpoints implementados (25):
 
 | Verbo | Rota | O que faz |
 | --- | --- | --- |
-| POST | /auth/login | Login, devolve token JWT e usuário (200) |
+| POST | /auth/login | Devolve JWT, refresh token e usuário (200) |
+| POST | /auth/refresh | Renova o JWT e substitui o refresh token (200) |
+| POST | /auth/logout | Revoga o refresh token da sessão (204) |
+| POST | /usuarios | Cadastra usuário com perfil CLIENTE por padrão (201) |
+| GET | /usuarios/{id} | Consulta a própria conta ou qualquer conta com perfil ADMIN (200) |
 | GET | /produtos | Lista produtos, com ?page=1&limit=10 |
 | POST | /produtos | Cria produto (ADMIN ou GERENTE, 201) |
 | POST | /produtos/{id}/estoque | Movimenta estoque ENTRADA/SAIDA (201) |
@@ -33,6 +37,25 @@ Endpoints implementados (19):
 | POST | /feiras | Cria feira, com artesãos participantes (201) |
 | POST | /posts | Cria post da feira, texto obrigatório (201) |
 | POST | /unidades | Cria unidade (ADMIN ou GERENTE, 201) |
+| GET | /unidades | Lista unidades, com paginação |
+| GET | /unidades/{id}/cardapio | Lista produtos da unidade e o estoque atual, com paginação |
+
+O login devolve `token`, `refreshToken` e `usuario`. Use `Authorization: Bearer <token>`
+nas rotas protegidas. O JWT expira em 8 horas. Envie `{"refreshToken":"..."}`
+para renovar a sessão ou fazer logout. Cada refresh token dura 7 dias, e a
+renovação revoga o anterior. O logout revoga o refresh enviado. O JWT de
+acesso continua válido até expirar.
+
+`POST /usuarios` exige autenticação e recebe `nome`, `email` e `senha`.
+Somente ADMIN pode informar `perfil: "ADMIN"` ou `perfil: "GERENTE"`.
+O cadastro e a consulta retornam `id`, `nome`, `email` e `perfil`.
+A senha é armazenada como hash bcrypt e fica fora das respostas.
+
+Ao criar um produto, envie `unidade_id` com o ID da loja para incluir o
+produto e seu saldo de `estoque` no cardápio dessa unidade. O campo de
+texto `unidade` continua aceitando a medida de venda, como `"porção"`.
+Produtos sem vínculo continuam disponíveis em `GET /produtos`.
+Use `?page=1&limit=10` nas duas listagens de unidades e cardápio.
 
 Atenção: a rota da tabela é `/artesãos`, mas o Express 4 não casa o
 caminho acentuado (o cliente HTTP manda `%C3%A3`). O mesmo controlador
@@ -65,17 +88,17 @@ com a mesma senha. Troque a senha e o JWT_SECRET antes de usar de verdade.
 
 ## Testes
 
+Com Node.js 22 ou superior, rode na raiz do repositório:
+
 ```bash
+npm ci
 npm test
 ```
 
-18 cenários, 10 positivos e 8 negativos: login ok e errado, rota sem
-token (401), produto válido e sem nome (400), pedido sem estoque (409),
-pedido válido com total calculado, pagamento mock negado (402),
-pagamento em dinheiro com troco, atualização de status, artesão válido
-e sem nome (400), listar artesãos, ganhar e resgatar pontos, ganhar do
-mesmo pedido duas vezes (409), resgatar acima do saldo (409), unidade,
-feira e post, e listar pagamentos.
+A suíte roda 27 testes com um servidor local e um SQLite temporário.
+Ela cobre o fluxo original, refresh e logout, cadastro e permissões de
+usuários, cardápio e estoque por unidade, e os erros 403, 404 e 400.
+A suíte prepara os próprios dados de teste.
 
 ## Banco de dados
 
@@ -83,7 +106,7 @@ SQLite em arquivo (`data/raizes.db`), usando o `node:sqlite` que já vem
 com o Node 22+. Não precisa instalar servidor de banco. O Roteiro pede
 PostgreSQL como alvo; o SQLite é o fallback do plano, com o mesmo DER.
 
-DER (tabelas): usuarios, produtos, clientes, pedidos, pedido_itens,
+DER (tabelas): usuarios, sessoes_refresh, produtos, clientes, pedidos, pedido_itens,
 estoque_movimentos, pagamentos, artesaos, unidades, feiras,
 feira_artesaos, posts, fidelidade_movimentos.
 
@@ -102,11 +125,12 @@ feira_artesaos, posts, fidelidade_movimentos.
 
 ## Postman
 
-Importe `postman/raizes-do-nordeste-tp1.postman_collection.json`,
-rode "1. Login", copie o token para a variável `token` e rode o resto
-em ordem. O item 11 é o cenário de erro (pagamento negado). Os itens
-12 a 19 cobrem unidade, artesão, feira, post, listar pagamentos,
-ganhar e resgatar pontos.
+Importe `postman/raizes-do-nordeste-tp1.postman_collection.json` e
+execute as chamadas em ordem com a API local em execução. O item 1
+salva o JWT e o refresh token nas variáveis da coleção. O item 11
+simula um pagamento negado. Os itens 20 a 26 renovam a sessão,
+cadastram e consultam um usuário, listam unidades, criam um produto
+vinculado à unidade do item 12, consultam seu estoque e encerram a sessão.
 
 ## Declaração de uso de IA
 
