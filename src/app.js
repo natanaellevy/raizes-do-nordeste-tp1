@@ -11,6 +11,7 @@ const { criarServicoPagamentos } = require('./services/pagamentosService');
 const { criarServicoArtesaos } = require('./services/artesaosService');
 const { criarServicoFeiras } = require('./services/feirasService');
 const { criarServicoPosts } = require('./services/postsService');
+const { criarServicoUsuarios } = require('./services/usuariosService');
 const { criarServicoUnidades } = require('./services/unidadesService');
 const { criarControladores } = require('./controllers/controllers');
 const { criarServicoAuth } = require('./services/authService');
@@ -31,6 +32,7 @@ function createApp(caminhoBanco) {
     feiras: criarServicoFeiras(db),
     posts: criarServicoPosts(db),
     unidades: criarServicoUnidades(db),
+    usuarios: criarServicoUsuarios(db),
   };
   const controladores = criarControladores(db, servicos);
 

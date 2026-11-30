@@ -3,6 +3,19 @@
 const { paginacao, respostaPaginada } = require('../utils/errors');
 
 function criarControladores(db, servicos) {
+  const usuarios = {
+    criar: (req, res, next) => {
+      try {
+        return res.status(201).json(servicos.usuarios.criar(req.body, req.usuario));
+      } catch (e) { return next(e); }
+    },
+    buscarPorId: (req, res, next) => {
+      try {
+        return res.json(servicos.usuarios.buscarPorId(req.params.id, req.usuario));
+      } catch (e) { return next(e); }
+    },
+  };
+
   const produtos = {
     listar: (req, res, next) => {
       try {
@@ -129,7 +142,7 @@ function criarControladores(db, servicos) {
     },
   };
 
-  return { produtos, clientes, pedidos, pagamentos, artesaos, feiras, posts, unidades };
+  return { produtos, clientes, pedidos, pagamentos, artesaos, feiras, posts, unidades, usuarios };
 }
 
 module.exports = { criarControladores };

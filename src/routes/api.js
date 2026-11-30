@@ -7,6 +7,10 @@ function criarRotas(controladores) {
   const router = express.Router();
   router.use(autenticar);
 
+  // Usuários
+  router.post('/usuarios', controladores.usuarios.criar);
+  router.get('/usuarios/:id', controladores.usuarios.buscarPorId);
+
   // Produtos
   router.get('/produtos', controladores.produtos.listar);
   router.post('/produtos', exigirPerfil('ADMIN', 'GERENTE'), controladores.produtos.criar);

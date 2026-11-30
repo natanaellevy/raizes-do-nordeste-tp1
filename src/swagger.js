@@ -4,6 +4,12 @@ const erro = (description) => ({
   description,
   content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } },
 });
+const parametroId = { name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 } };
+const perfilUsuario = { type: 'string', enum: ['CLIENTE', 'GERENTE', 'ADMIN'] };
+const respostaUsuario = (description) => ({
+  description,
+  content: { 'application/json': { schema: { $ref: '#/components/schemas/Usuario' } } },
+});
 const corpoRefresh = {
   required: true,
   content: { 'application/json': { schema: {
@@ -49,6 +55,13 @@ const openapi = {
               mensagem: { type: 'string', example: 'nome é obrigatório.' },
             },
           },
+        },
+      },
+      Usuario: {
+        type: 'object',
+        properties: {
+          id: { type: 'integer' }, nome: { type: 'string' }, email: { type: 'string', format: 'email' },
+          perfil: perfilUsuario,
         },
       },
       Produto: {
@@ -156,6 +169,36 @@ const openapi = {
           204: { description: 'Sessão encerrada.' },
           400: erro('Refresh token ausente.'),
           401: erro('Refresh token inválido, expirado ou revogado.'),
+        },
+      },
+    },
+    '/usuarios': {
+      post: {
+        summary: 'Cria usuário; apenas ADMIN cria ADMIN ou GERENTE',
+        requestBody: { required: true, content: { 'application/json': { schema: {
+          type: 'object',
+          required: ['nome', 'email', 'senha'],
+          properties: {
+            nome: { type: 'string' }, email: { type: 'string', format: 'email' },
+            senha: { type: 'string', format: 'password', description: 'Até 72 bytes em UTF-8.' },
+            perfil: { ...perfilUsuario, default: 'CLIENTE' },
+          },
+        } } } },
+        responses: {
+          201: respostaUsuario('Usuário criado.'),
+          400: erro('Dados inválidos.'), 401: erro('Token inválido ou ausente.'),
+          403: erro('Perfil sem permissão.'), 409: erro('E-mail já cadastrado.'),
+        },
+      },
+    },
+    '/usuarios/{id}': {
+      get: {
+        summary: 'Consulta o próprio usuário ou qualquer usuário, se ADMIN',
+        parameters: [parametroId],
+        responses: {
+          200: respostaUsuario('Usuário encontrado.'),
+          400: erro('ID inválido.'), 401: erro('Token inválido ou ausente.'),
+          403: erro('Perfil sem permissão.'), 404: erro('Usuário não encontrado.'),
         },
       },
     },
