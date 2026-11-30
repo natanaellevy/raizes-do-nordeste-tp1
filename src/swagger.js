@@ -57,6 +57,24 @@ const errosConsentimento = {
   404: erro('Cliente não encontrado.'),
 };
 
+const metricasVenda = {
+  pedidos: { type: 'integer', description: 'Pedidos distintos no grupo.' },
+  quantidade: { type: 'integer' },
+  valor_total: { type: 'number', description: 'Soma do preço registrado em cada item multiplicado pela quantidade.' },
+};
+const relatorio = (summary, esquema, descricao) => ({
+  get: {
+    summary,
+    description: descricao + ' Requer ADMIN ou GERENTE e considera apenas pedidos entregues.',
+    parameters: parametrosPaginacao,
+    responses: {
+      200: respostaLista('Relatório paginado.', esquema),
+      401: erro('Token inválido ou ausente.'),
+      403: erro('Seu perfil não pode fazer isso.'),
+    },
+  },
+});
+
 const openapi = {
   openapi: '3.0.0',
   info: {
@@ -80,6 +98,24 @@ const openapi = {
               mensagem: { type: 'string', example: 'nome é obrigatório.' },
             },
           },
+        },
+      },
+      VendasPorUnidade: {
+        type: 'object',
+        properties: {
+          unidade_id: { type: 'integer', nullable: true },
+          unidade: { type: 'string', nullable: true },
+          ...metricasVenda,
+        },
+      },
+      VendasPorRegiao: {
+        type: 'object',
+        properties: { regiao: { type: 'string', nullable: true }, ...metricasVenda },
+      },
+      ProdutoConsumido: {
+        type: 'object',
+        properties: {
+          produto_id: { type: 'integer' }, produto: { type: 'string' }, quantidade: { type: 'integer' },
         },
       },
       Consentimento: {
@@ -318,6 +354,15 @@ const openapi = {
     '/pedidos/{id}/status': {
       put: { summary: 'Atualiza o status do pedido', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string', enum: ['CRIADO', 'PREPARANDO', 'PRONTO', 'ENTREGUE', 'CANCELADO'] } }, required: ['status'] } } } }, responses: { 200: { description: 'Pedido atualizado.' }, 404: { description: 'Pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
+    '/relatorios/vendas-por-unidade': relatorio(
+      'Lista vendas por unidade', 'VendasPorUnidade',
+      'Usa a unidade atual do produto. Itens sem unidade ficam no grupo nulo.'),
+    '/relatorios/vendas-por-regiao': relatorio(
+      'Lista vendas por região', 'VendasPorRegiao',
+      'Agrupa pelo texto de localização da unidade. Itens sem localização ficam no grupo nulo.'),
+    '/relatorios/produtos-mais-consumidos': relatorio(
+      'Lista produtos mais consumidos', 'ProdutoConsumido',
+      'Ordena pela quantidade de unidades vendidas, da maior para a menor.'),
     '/pagamentos': {
       get: { summary: 'Lista pagamentos, com paginação', responses: { 200: { description: 'Lista paginada.' } } },
       post: { summary: 'Registra pagamento SIMULADO (mock). simularRecusa=true nega o pagamento (402). Troco só em DINHEIRO.', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' }, metodo: { type: 'string', example: 'DINHEIRO' }, valor_pago: { type: 'number' }, simularRecusa: { type: 'boolean' } }, required: ['pedido_id', 'metodo', 'valor_pago'] } } } }, responses: { 201: { description: 'Pagamento aprovado (mock).' }, 402: { description: 'Pagamento negado pela operadora (mock).', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },

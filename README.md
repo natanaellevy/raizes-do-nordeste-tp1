@@ -10,7 +10,7 @@ pagamento simulado (mock), status do pedido, estoque, fidelidade,
 artesãos, feiras, posts e unidades. Todos os 19 endpoints da tabela
 do rascunho estão implementados.
 
-Endpoints da base anterior ao Bloco 2 (25):
+A API tem 31 endpoints. Os 25 da base estão na tabela abaixo. O Bloco 2 acrescenta três operações de consentimento e três relatórios.
 
 | Verbo | Rota | O que faz |
 | --- | --- | --- |
@@ -69,6 +69,26 @@ ganhar de novo com o mesmo pedido volta 409. Resgatar mais pontos que
 o saldo também volta 409. Pagamento negado no mock: mandar
 `simularRecusa: true`, volta 402.
 
+## Relatórios
+
+Os três relatórios exigem JWT de ADMIN ou GERENTE. Aceitam `page` e `limit`
+(padrões 1 e 10, limite máximo 100). A resposta usa `dados`, `pagina`,
+`limite`, `total` e `totalPaginas`. Token ausente ou inválido retorna 401.
+Perfil sem acesso retorna 403.
+
+| Rota GET | Resultado |
+| --- | --- |
+| `/relatorios/vendas-por-unidade` | Pedidos distintos, quantidade e valor por unidade atual do produto |
+| `/relatorios/vendas-por-regiao` | As mesmas métricas por texto de localização da unidade |
+| `/relatorios/produtos-mais-consumidos` | Produtos ordenados pela quantidade entregue |
+
+Os relatórios consideram pedidos com status `ENTREGUE`. O valor usa a
+quantidade e o preço registrados em cada item do pedido. Um pedido com itens
+de duas unidades aparece na contagem de ambas. Vendas são ordenadas por valor.
+O cadastro usa localização em texto livre para agrupar por região. A localização
+e a unidade são as do cadastro atual. Itens sem unidade ou região ficam no
+grupo correspondente com chave nula.
+
 ## Consentimento de fidelidade (LGPD)
 
 A finalidade é acumular e resgatar pontos no programa. O consentimento fica
@@ -117,13 +137,12 @@ A suíte prepara os próprios dados de teste.
 
 ## Banco de dados
 
-SQLite em arquivo (`data/raizes.db`), usando o `node:sqlite` que já vem
-com o Node 22+. Não precisa instalar servidor de banco. O Roteiro pede
-PostgreSQL como alvo; o SQLite é o fallback do plano, com o mesmo DER.
+SQLite em arquivo (`data/raizes.db`) é o padrão local. Veja como criar o banco,
+aplicar as migrations e preparar o esquema PostgreSQL em [Migrations](migrations/README.md).
 
-DER (tabelas): usuarios, sessoes_refresh, produtos, clientes, pedidos, pedido_itens,
-estoque_movimentos, pagamentos, artesaos, unidades, feiras,
-feira_artesaos, posts, fidelidade_movimentos.
+A tabela `auditoria` registra ator, data, ação e contexto de cancelamentos,
+logins aceitos ou recusados e movimentos de pontos. Os registros usam dados
+selecionados para cada ação, sem senha ou token.
 
 ## Pastas
 

@@ -53,6 +53,12 @@ function criarRotas(controladores) {
   router.get('/pagamentos', controladores.pagamentos.listar);
   router.post('/pagamentos', controladores.pagamentos.criar);
 
+  // Relatórios de gestão
+  const exigirGestao = exigirPerfil('ADMIN', 'GERENTE');
+  router.get('/relatorios/vendas-por-unidade', exigirGestao, controladores.relatorios.vendasPorUnidade);
+  router.get('/relatorios/vendas-por-regiao', exigirGestao, controladores.relatorios.vendasPorRegiao);
+  router.get('/relatorios/produtos-mais-consumidos', exigirGestao, controladores.relatorios.produtosMaisConsumidos);
+
   return router;
 }
 

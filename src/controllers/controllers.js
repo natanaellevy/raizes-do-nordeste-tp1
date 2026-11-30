@@ -172,7 +172,21 @@ function criarControladores(db, servicos) {
     },
   };
 
-  return { produtos, clientes, pedidos, pagamentos, artesaos, feiras, posts, unidades, usuarios };
+  const listarRelatorio = (consultar) => (req, res, next) => {
+    try {
+      const pagina = paginacao(req);
+      const { linhas, total } = consultar(pagina.limit, pagina.offset);
+      return res.json(respostaPaginada(linhas, total, pagina));
+    } catch (erro) { return next(erro); }
+  };
+
+  const relatorios = {
+    vendasPorUnidade: listarRelatorio(servicos.relatorios.vendasPorUnidade),
+    vendasPorRegiao: listarRelatorio(servicos.relatorios.vendasPorRegiao),
+    produtosMaisConsumidos: listarRelatorio(servicos.relatorios.produtosMaisConsumidos),
+  };
+
+  return { produtos, clientes, pedidos, pagamentos, artesaos, feiras, posts, unidades, usuarios, relatorios };
 }
 
 module.exports = { criarControladores };
