@@ -3,7 +3,14 @@
 // com status e payload, sem implementar pagamento de verdade.
 // Regra do mock: se simularRecusa for true, a "operadora" nega (402).
 // Troco só existe quando o pagamento é em dinheiro.
-const { erroValidacao, erroNaoEncontrado, ErroApi } = require('../utils/errors');
+const { emTransacao } = require('../db/transacao');
+const { erroValidacao, erroNaoEncontrado, erroConflito, ErroApi } = require('../utils/errors');
+
+function temPagamentoAprovado(db, pedidoId) {
+  return Boolean(db.prepare(
+    "SELECT 1 FROM pagamentos WHERE pedido_id = ? AND status = 'APROVADO' LIMIT 1"
+  ).get(pedidoId));
+}
 
 function criarServicoPagamentos(db) {
   const listar = (page, limit, offset) => {
@@ -33,16 +40,21 @@ function criarServicoPagamentos(db) {
       throw new ErroApi(402, 'PAGAMENTO_NEGADO', 'Pagamento negado pela operadora (mock).');
     }
 
-    const troco = metodo === 'DINHEIRO' ? Number(valor_pago) - pedido.total : 0;
-    const mock = { operadora: 'mock-pagamentos', status: 'APROVADO', autorizacao: 'MOCK-' + Date.now() };
-    const r = db.prepare(
-      "INSERT INTO pagamentos (pedido_id, metodo, valor_pago, total, troco, status, mock_resposta) VALUES (?, ?, ?, ?, ?, 'APROVADO', ?)"
-    ).run(pedido_id, metodo, Number(valor_pago), pedido.total, troco, JSON.stringify(mock));
-    const pagamento = db.prepare('SELECT * FROM pagamentos WHERE id = ?').get(r.lastInsertRowid);
-    return { ...pagamento, mockResposta: JSON.parse(pagamento.mock_resposta) };
+    return emTransacao(db, () => {
+      if (temPagamentoAprovado(db, pedido.id)) {
+        throw erroConflito('Esse pedido já tem um pagamento aprovado.');
+      }
+      const troco = metodo === 'DINHEIRO' ? Number(valor_pago) - pedido.total : 0;
+      const mock = { operadora: 'mock-pagamentos', status: 'APROVADO', autorizacao: 'MOCK-' + Date.now() };
+      const r = db.prepare(
+        "INSERT INTO pagamentos (pedido_id, metodo, valor_pago, total, troco, status, mock_resposta) VALUES (?, ?, ?, ?, ?, 'APROVADO', ?)"
+      ).run(pedido_id, metodo, Number(valor_pago), pedido.total, troco, JSON.stringify(mock));
+      const pagamento = db.prepare('SELECT * FROM pagamentos WHERE id = ?').get(r.lastInsertRowid);
+      return { ...pagamento, mockResposta: JSON.parse(pagamento.mock_resposta) };
+    });
   };
 
   return { listar, criar };
 }
 
-module.exports = { criarServicoPagamentos };
+module.exports = { criarServicoPagamentos, temPagamentoAprovado };

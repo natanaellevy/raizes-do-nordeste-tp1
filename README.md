@@ -62,12 +62,18 @@ caminho acentuado (o cliente HTTP manda `%C3%A3`). O mesmo controlador
 também responde em `/artesaos`, sem acento, que é o endereço que
 funciona de verdade.
 
-Regras que valem lembrar: o total do pedido é calculado pelo sistema,
-nunca vem na entrada. Sem estoque, o pedido volta 409. Os pontos são
-dados pelo endpoint ganhar, 1 por item, uma só vez por pedido: tentar
-ganhar de novo com o mesmo pedido volta 409. Resgatar mais pontos que
-o saldo também volta 409. Pagamento negado no mock: mandar
-`simularRecusa: true`, volta 402.
+O sistema calcula o total do pedido. A criação do pedido, dos itens e a baixa
+de estoque ocorrem na mesma transação. Estoque insuficiente retorna 409.
+Um pagamento aprovado é obrigatório para passar a `PREPARANDO`, `PRONTO`
+ou `ENTREGUE`. Um segundo pagamento aprovado para o mesmo pedido retorna
+409. O mock retorna 402 quando recebe `simularRecusa: true`.
+Cancelar dispensa pagamento, devolve o estoque uma única vez e encerra o pedido.
+
+As listagens de clientes, pedidos e pagamentos exigem ADMIN ou GERENTE.
+Somente o titular do cadastro ou esses perfis podem consultar o saldo,
+ganhar ou resgatar pontos. O ganho recebe `pedido_id` e soma as quantidades
+dos itens gravados, uma vez por pedido. Ganho repetido e resgate acima do
+saldo retornam 409.
 
 ## Relatórios
 
@@ -170,15 +176,16 @@ selecionados para cada ação, sem senha ou token.
 
 Importe `postman/raizes-do-nordeste-tp1.postman_collection.json`. Use um
 banco de demonstração novo com o seed para os exemplos que referenciam IDs fixos.
-A coleção contém 34 requisições nas pastas Auth, Produtos, Pedidos, Pagamento
+A coleção contém 35 requisições nas pastas Auth, Produtos, Pedidos, Pagamento
 e Erros.
 
 1. Faça login em Auth. A requisição salva o JWT e o refresh token.
-2. Execute Produtos e depois Pedidos. Registre o consentimento antes de
-   ganhar e resgatar pontos. Para ver resultados nos relatórios, marque um
-   pedido como `ENTREGUE` em Atualizar status do pedido.
-3. Execute Pagamento e Erros. O teste de resgate sem consentimento depende
-   da revogação em Pedidos.
+2. Execute Produtos e depois Pedidos. A criação do pedido salva o ID para as
+   chamadas seguintes. Registre o consentimento antes de ganhar e resgatar pontos.
+3. Em Pagamento, execute o mock aprovado antes de Atualizar status do pedido.
+   Para ver a venda nos relatórios, use `ENTREGUE` e consulte-os em seguida.
+   Execute Erros ao final. O cenário de resgate sem consentimento depende da
+   revogação em Pedidos.
 4. Execute Encerrar sessão em Auth ao final. No Collection Runner, desmarque
    essa requisição durante o fluxo e execute-a separadamente.
 

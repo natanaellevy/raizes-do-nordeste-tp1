@@ -45,7 +45,7 @@
           ]
         },
         {
-          "name": "20. Renovar sessão",
+          "name": "2. Renovar sessão",
           "request": {
             "body": {
               "mode": "raw",
@@ -82,7 +82,7 @@
           ]
         },
         {
-          "name": "21. Cadastrar usuário",
+          "name": "3. Cadastrar usuário",
           "request": {
             "auth": {
               "bearer": [
@@ -128,7 +128,7 @@
           ]
         },
         {
-          "name": "22. Consultar usuário",
+          "name": "4. Consultar usuário",
           "request": {
             "auth": {
               "bearer": [
@@ -145,7 +145,7 @@
           }
         },
         {
-          "name": "26. Encerrar sessão",
+          "name": "5. Encerrar sessão",
           "request": {
             "body": {
               "mode": "raw",
@@ -186,7 +186,7 @@
       "name": "Produtos",
       "item": [
         {
-          "name": "2. Criar produto",
+          "name": "6. Criar produto",
           "request": {
             "auth": {
               "bearer": [
@@ -218,7 +218,7 @@
           }
         },
         {
-          "name": "3. Listar produtos",
+          "name": "7. Listar produtos",
           "request": {
             "auth": {
               "bearer": [
@@ -235,7 +235,7 @@
           }
         },
         {
-          "name": "9. Movimentar estoque",
+          "name": "8. Movimentar estoque",
           "request": {
             "auth": {
               "bearer": [
@@ -267,7 +267,7 @@
           }
         },
         {
-          "name": "12. Criar unidade",
+          "name": "9. Criar unidade",
           "request": {
             "auth": {
               "bearer": [
@@ -313,7 +313,7 @@
           ]
         },
         {
-          "name": "23. Listar unidades",
+          "name": "10. Listar unidades",
           "request": {
             "auth": {
               "bearer": [
@@ -330,7 +330,7 @@
           }
         },
         {
-          "name": "24. Criar produto vinculado à unidade",
+          "name": "11. Criar produto vinculado à unidade",
           "request": {
             "auth": {
               "bearer": [
@@ -362,7 +362,7 @@
           }
         },
         {
-          "name": "25. Consultar cardápio e estoque",
+          "name": "12. Consultar cardápio e estoque",
           "request": {
             "auth": {
               "bearer": [
@@ -497,7 +497,7 @@
       "name": "Pedidos",
       "item": [
         {
-          "name": "4. Criar cliente",
+          "name": "17. Criar cliente",
           "request": {
             "auth": {
               "bearer": [
@@ -529,7 +529,7 @@
           }
         },
         {
-          "name": "5. Criar pedido",
+          "name": "18. Criar pedido",
           "request": {
             "auth": {
               "bearer": [
@@ -558,10 +558,23 @@
             ],
             "method": "POST",
             "url": "{{baseUrl}}/pedidos"
-          }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "  pm.collectionVariables.set('pedidoId', pm.response.json().id);",
+                  "}"
+                ]
+              }
+            }
+          ]
         },
         {
-          "name": "6. Listar pedidos",
+          "name": "19. Listar pedidos",
           "request": {
             "auth": {
               "bearer": [
@@ -578,39 +591,7 @@
           }
         },
         {
-          "name": "8. Atualizar status do pedido",
-          "request": {
-            "auth": {
-              "bearer": [
-                {
-                  "key": "token",
-                  "type": "string",
-                  "value": "{{token}}"
-                }
-              ],
-              "type": "bearer"
-            },
-            "body": {
-              "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              },
-              "raw": "{\n  \"status\": \"PREPARANDO\"\n}"
-            },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "method": "PUT",
-            "url": "{{baseUrl}}/pedidos/1/status"
-          }
-        },
-        {
-          "name": "10. Consultar fidelidade",
+          "name": "20. Consultar fidelidade",
           "request": {
             "auth": {
               "bearer": [
@@ -627,7 +608,7 @@
           }
         },
         {
-          "name": "Registrar consentimento de fidelidade",
+          "name": "21. Registrar consentimento de fidelidade",
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/clientes/1/fidelidade/consentimento",
@@ -670,7 +651,7 @@
           ]
         },
         {
-          "name": "Consultar consentimento de fidelidade",
+          "name": "22. Consultar consentimento de fidelidade",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/clientes/1/fidelidade/consentimento",
@@ -698,7 +679,7 @@
           ]
         },
         {
-          "name": "18. Ganhar pontos",
+          "name": "23. Ganhar pontos",
           "request": {
             "auth": {
               "bearer": [
@@ -717,7 +698,7 @@
                   "language": "json"
                 }
               },
-              "raw": "{\n  \"pedido_id\": 1,\n  \"quantidade\": 2\n}"
+              "raw": "{\n  \"pedido_id\": {{pedidoId}}\n}"
             },
             "header": [
               {
@@ -730,7 +711,7 @@
           }
         },
         {
-          "name": "19. Resgatar pontos",
+          "name": "24. Resgatar pontos",
           "request": {
             "auth": {
               "bearer": [
@@ -762,7 +743,7 @@
           }
         },
         {
-          "name": "Revogar consentimento de fidelidade",
+          "name": "25. Revogar consentimento de fidelidade",
           "request": {
             "method": "DELETE",
             "url": "{{baseUrl}}/clientes/1/fidelidade/consentimento",
@@ -790,7 +771,7 @@
           ]
         },
         {
-          "name": "Vendas por unidade",
+          "name": "26. Vendas por unidade",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/relatorios/vendas-por-unidade?page=1&limit=10",
@@ -818,7 +799,7 @@
           ]
         },
         {
-          "name": "Vendas por região",
+          "name": "27. Vendas por região",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/relatorios/vendas-por-regiao?page=1&limit=10",
@@ -846,7 +827,7 @@
           ]
         },
         {
-          "name": "Produtos mais consumidos",
+          "name": "28. Produtos mais consumidos",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/relatorios/produtos-mais-consumidos?page=1&limit=10",
@@ -879,7 +860,7 @@
       "name": "Pagamento",
       "item": [
         {
-          "name": "7. Pagamento mock aprovado",
+          "name": "29. Pagamento mock aprovado",
           "request": {
             "auth": {
               "bearer": [
@@ -898,7 +879,7 @@
                   "language": "json"
                 }
               },
-              "raw": "{\n  \"pedido_id\": 1,\n  \"metodo\": \"DINHEIRO\",\n  \"valor_pago\": 60\n}"
+              "raw": "{\n  \"pedido_id\": {{pedidoId}},\n  \"metodo\": \"DINHEIRO\",\n  \"valor_pago\": 60\n}"
             },
             "header": [
               {
@@ -911,7 +892,39 @@
           }
         },
         {
-          "name": "17. Listar pagamentos",
+          "name": "30. Atualizar status do pedido",
+          "request": {
+            "auth": {
+              "bearer": [
+                {
+                  "key": "token",
+                  "type": "string",
+                  "value": "{{token}}"
+                }
+              ],
+              "type": "bearer"
+            },
+            "body": {
+              "mode": "raw",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              },
+              "raw": "{\n  \"status\": \"PREPARANDO\"\n}"
+            },
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "method": "PUT",
+            "url": "{{baseUrl}}/pedidos/{{pedidoId}}/status"
+          }
+        },
+        {
+          "name": "31. Listar pagamentos",
           "request": {
             "auth": {
               "bearer": [
@@ -933,7 +946,7 @@
       "name": "Erros",
       "item": [
         {
-          "name": "11. ERRO - pagamento mock negado",
+          "name": "32. ERRO - pagamento mock negado",
           "request": {
             "auth": {
               "bearer": [
@@ -952,7 +965,7 @@
                   "language": "json"
                 }
               },
-              "raw": "{\n  \"pedido_id\": 1,\n  \"metodo\": \"CARTAO\",\n  \"valor_pago\": 50,\n  \"simularRecusa\": true\n}"
+              "raw": "{\n  \"pedido_id\": {{pedidoId}},\n  \"metodo\": \"CARTAO\",\n  \"valor_pago\": 50,\n  \"simularRecusa\": true\n}"
             },
             "header": [
               {
@@ -965,7 +978,7 @@
           }
         },
         {
-          "name": "ERRO - resgate sem consentimento",
+          "name": "33. ERRO - resgate sem consentimento",
           "request": {
             "method": "PUT",
             "url": "{{baseUrl}}/clientes/1/fidelidade/resgatar",
@@ -1008,10 +1021,31 @@
           ]
         },
         {
-          "name": "ERRO - relatório sem autenticação",
+          "name": "34. ERRO - relatório sem autenticação",
           "request": {
             "method": "GET",
             "url": "{{baseUrl}}/relatorios/vendas-por-unidade",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status esperado: 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "35. ERRO - listagem de pedidos sem token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/pedidos",
             "auth": {
               "type": "noauth"
             }
@@ -1050,6 +1084,10 @@
     },
     {
       "key": "usuarioId",
+      "value": ""
+    },
+    {
+      "key": "pedidoId",
       "value": ""
     }
   ]

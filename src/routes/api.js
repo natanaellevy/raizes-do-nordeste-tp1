@@ -6,6 +6,7 @@ const { criarAutenticacao, exigirPerfil } = require('../middleware/auth');
 function criarRotas(controladores, segredoJwt) {
   const router = express.Router();
   router.use(criarAutenticacao(segredoJwt));
+  const exigirGestao = exigirPerfil('ADMIN', 'GERENTE');
 
   // Usuários
   router.post('/usuarios', controladores.usuarios.criar);
@@ -17,7 +18,7 @@ function criarRotas(controladores, segredoJwt) {
   router.post('/produtos/:id/estoque', exigirPerfil('ADMIN', 'GERENTE'), controladores.produtos.movimentarEstoque);
 
   // Clientes e fidelidade
-  router.get('/clientes', controladores.clientes.listar);
+  router.get('/clientes', exigirGestao, controladores.clientes.listar);
   router.post('/clientes', controladores.clientes.criar);
   router.get('/clientes/:id/fidelidade', controladores.clientes.fidelidade);
   router.get('/clientes/:id/fidelidade/consentimento', controladores.clientes.consentimento);
@@ -45,16 +46,15 @@ function criarRotas(controladores, segredoJwt) {
   router.post('/posts', exigirPerfil('ADMIN', 'GERENTE'), controladores.posts.criar);
 
   // Pedidos
-  router.get('/pedidos', controladores.pedidos.listar);
+  router.get('/pedidos', exigirGestao, controladores.pedidos.listar);
   router.post('/pedidos', controladores.pedidos.criar);
   router.put('/pedidos/:id/status', controladores.pedidos.atualizarStatus);
 
   // Pagamentos (mock)
-  router.get('/pagamentos', controladores.pagamentos.listar);
+  router.get('/pagamentos', exigirGestao, controladores.pagamentos.listar);
   router.post('/pagamentos', controladores.pagamentos.criar);
 
   // Relatórios de gestão
-  const exigirGestao = exigirPerfil('ADMIN', 'GERENTE');
   router.get('/relatorios/vendas-por-unidade', exigirGestao, controladores.relatorios.vendasPorUnidade);
   router.get('/relatorios/vendas-por-regiao', exigirGestao, controladores.relatorios.vendasPorRegiao);
   router.get('/relatorios/produtos-mais-consumidos', exigirGestao, controladores.relatorios.produtosMaisConsumidos);

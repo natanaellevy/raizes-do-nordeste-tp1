@@ -52,7 +52,7 @@ function criarControladores(db, servicos) {
     },
     fidelidade: (req, res, next) => {
       try {
-        return res.json(servicos.clientes.fidelidade(req.params.id));
+        return res.json(servicos.clientes.fidelidade(req.params.id, req.usuario));
       } catch (e) { return next(e); }
     },
     consentimento: (req, res, next) => {

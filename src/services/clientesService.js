@@ -37,16 +37,16 @@ function criarServicoClientes(db) {
     }
   }
 
-  function autorizarConsentimento(id, usuario) {
-    const cliente = buscarPorId(id);
+  function buscarClienteAutorizado(id, usuario) {
+    if (['ADMIN', 'GERENTE'].includes(usuario.perfil)) return buscarPorId(id);
     if (usuario.perfil === 'CLIENTE') {
       const conta = db.prepare('SELECT email FROM usuarios WHERE id = ?').get(usuario.id);
-      const clientesComEmail = db.prepare('SELECT id FROM clientes WHERE email = ?').all(conta?.email ?? null);
-      if (clientesComEmail.length !== 1 || clientesComEmail[0].id !== cliente.id) {
-        throw erroProibido('Você só pode acessar o consentimento do seu cadastro de cliente.');
+      const clientesComEmail = db.prepare('SELECT * FROM clientes WHERE email = ? LIMIT 2').all(conta?.email ?? null);
+      if (clientesComEmail.length === 1 && String(clientesComEmail[0].id) === id) {
+        return clientesComEmail[0];
       }
     }
-    return cliente.id;
+    throw erroProibido('Você só pode acessar a fidelidade do seu cadastro de cliente.');
   }
 
   function consultarConsentimento(id) {
@@ -64,10 +64,10 @@ function criarServicoClientes(db) {
     };
   }
 
-  const consentimento = (id, usuario) => consultarConsentimento(autorizarConsentimento(id, usuario));
+  const consentimento = (id, usuario) => consultarConsentimento(buscarClienteAutorizado(id, usuario).id);
 
   const registrarConsentimento = (id, corpo, usuario) => emTransacao(db, () => {
-    const clienteId = autorizarConsentimento(id, usuario);
+    const clienteId = buscarClienteAutorizado(id, usuario).id;
     if (corpo?.aceito !== true) throw erroValidacao('Informe aceito como true para conceder o consentimento.');
     if (consentimentoAtivo.get(clienteId)) throw erroConflito('O consentimento já está ativo.');
     db.prepare('INSERT INTO fidelidade_consentimentos (cliente_id, finalidade) VALUES (?, ?)')
@@ -76,25 +76,24 @@ function criarServicoClientes(db) {
   });
 
   const revogarConsentimento = (id, usuario) => emTransacao(db, () => {
-    const clienteId = autorizarConsentimento(id, usuario);
+    const clienteId = buscarClienteAutorizado(id, usuario).id;
     db.prepare(`UPDATE fidelidade_consentimentos SET revogado_em = datetime('now')
       WHERE cliente_id = ? AND revogado_em IS NULL`).run(clienteId);
   });
 
   // Fidelidade: consultar o saldo de pontos do cliente.
-  const fidelidade = (id) => {
-    const cliente = buscarPorId(id);
+  const fidelidade = (id, usuario) => {
+    const cliente = buscarClienteAutorizado(id, usuario);
     return { clienteId: cliente.id, nome: cliente.nome, pontos: cliente.pontos };
   };
 
   // Ganhar pontos: 1 ponto por item da compra, uma só vez por pedido.
   // O pedido_id fica travado na tabela fidelidade_movimentos (UNIQUE):
   // tentar ganhar de novo com o mesmo pedido volta 409.
-  const ganhar = (id, { pedido_id, quantidade }, usuario) => emTransacao(db, () => {
-    const cliente = buscarPorId(id);
+  const ganhar = (id, { pedido_id }, usuario) => emTransacao(db, () => {
+    const cliente = buscarClienteAutorizado(id, usuario);
     exigirConsentimento(cliente.id);
     if (!pedido_id) throw erroValidacao('pedido_id é obrigatório.');
-    if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
     const pedido = db.prepare('SELECT * FROM pedidos WHERE id = ?').get(pedido_id);
     if (!pedido) throw erroNaoEncontrado('Pedido não encontrado.');
     if (pedido.cliente_id !== cliente.id) {
@@ -104,6 +103,10 @@ function criarServicoClientes(db) {
       "SELECT id FROM fidelidade_movimentos WHERE pedido_id = ? AND tipo = 'GANHAR'"
     ).get(pedido_id);
     if (jaGanhou) throw erroConflito('Esse pedido já gerou pontos.');
+    const { quantidade } = db.prepare(
+      'SELECT COALESCE(SUM(quantidade), 0) AS quantidade FROM pedido_itens WHERE pedido_id = ?'
+    ).get(pedido.id);
+    if (quantidade <= 0) throw erroConflito('Esse pedido não tem itens para gerar pontos.');
     const novoSaldo = cliente.pontos + quantidade;
     db.prepare('UPDATE clientes SET pontos = ? WHERE id = ?').run(novoSaldo, id);
     db.prepare(
@@ -115,7 +118,7 @@ function criarServicoClientes(db) {
 
   // Resgatar pontos: o saldo nunca pode ficar negativo.
   const resgatar = (id, { quantidade }, usuario) => emTransacao(db, () => {
-    const cliente = buscarPorId(id);
+    const cliente = buscarClienteAutorizado(id, usuario);
     exigirConsentimento(cliente.id);
     if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
     if (cliente.pontos < quantidade) {

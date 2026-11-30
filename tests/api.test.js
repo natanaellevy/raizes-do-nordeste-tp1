@@ -85,11 +85,17 @@ test('5. criar produto sem nome devolve 400', async () => {
   assert.equal(r.json.erro.codigo, 'VALIDACAO');
 });
 
-test('6. criar pedido com estoque insuficiente devolve 409', async () => {
+test('6. criar pedido com estoque insuficiente devolve 409 sem gravar parcialmente', async () => {
+  const estado = () => banco.prepare(`SELECT
+    (SELECT COUNT(*) FROM pedidos) AS pedidos,
+    (SELECT COUNT(*) FROM pedido_itens) AS itens,
+    (SELECT estoque FROM produtos WHERE id = 1) AS estoque`).get();
+  const antes = estado();
   const r = await chamar('POST', '/pedidos', {
-    cliente_id: 1, canalPedido: 'BALCAO', itens: [{ produto_id: 1, quantidade: 999 }],
+    cliente_id: 1, canalPedido: 'BALCAO', itens: [{ produto_id: 1, quantidade: 6 }, { produto_id: 1, quantidade: 5 }],
   });
   assert.equal(r.status, 409);
+  assert.deepEqual(estado(), antes);
 });
 
 test('7. criar pedido válido devolve 201 com total calculado', async () => {
@@ -111,6 +117,12 @@ test('8. pagamento mock negado devolve 402', async () => {
   });
   assert.equal(r.status, 402);
   assert.equal(r.json.erro.codigo, 'PAGAMENTO_NEGADO');
+  for (const status of ['PREPARANDO', 'PRONTO', 'ENTREGUE']) {
+    const bloqueado = await chamar('PUT', `/pedidos/${pedido.json.id}/status`, { status });
+    assert.equal(bloqueado.status, 409);
+    assert.equal(bloqueado.json.erro.codigo, 'CONFLITO');
+  }
+  assert.equal(banco.prepare('SELECT status FROM pedidos WHERE id = ?').get(pedido.json.id).status, 'CRIADO');
 });
 
 test('9. pagamento em dinheiro devolve 201 com troco', async () => {
@@ -123,15 +135,32 @@ test('9. pagamento em dinheiro devolve 201 com troco', async () => {
   assert.equal(r.status, 201);
   assert.equal(r.json.status, 'APROVADO');
   assert.equal(r.json.troco, 5); // pagou 30, total 25
+  const repetido = await chamar('POST', '/pagamentos', {
+    pedido_id: pedido.json.id, metodo: 'DINHEIRO', valor_pago: 30,
+  });
+  assert.equal(repetido.status, 409);
+  assert.equal(repetido.json.erro.codigo, 'CONFLITO');
+  const aprovados = banco.prepare("SELECT id FROM pagamentos WHERE pedido_id = ? AND status = 'APROVADO'")
+    .all(pedido.json.id);
+  assert.equal(aprovados.length, 1);
+  assert.equal(aprovados[0].id, r.json.id);
 });
 
 test('10. atualizar status do pedido devolve 200', async () => {
   const pedido = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 1, quantidade: 1 }],
   });
-  const r = await chamar('PUT', `/pedidos/${pedido.json.id}/status`, { status: 'PREPARANDO' });
-  assert.equal(r.status, 200);
-  assert.equal(r.json.status, 'PREPARANDO');
+  assert.equal(pedido.status, 201);
+  const rota = `/pedidos/${pedido.json.id}/status`;
+  assert.equal((await chamar('PUT', rota, { status: 'PREPARANDO' })).status, 409);
+  assert.equal((await chamar('POST', '/pagamentos', {
+    pedido_id: pedido.json.id, metodo: 'DINHEIRO', valor_pago: pedido.json.total,
+  })).status, 201);
+  for (const status of ['PREPARANDO', 'PRONTO']) {
+    const r = await chamar('PUT', rota, { status });
+    assert.equal(r.status, 200);
+    assert.equal(r.json.status, status);
+  }
 });
 
 // A rota da tabela é /artesãos, mas o Express 4 não casa o caminho
@@ -163,11 +192,11 @@ test('14. ganhar pontos e resgatar devolve 200 com saldo certo', async () => {
   const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
   assert.equal(consentimento.status, 201);
   const pedido = await chamar('POST', '/pedidos', {
-    cliente_id: 1, canalPedido: 'TOTEM', itens: [{ produto_id: 1, quantidade: 2 }],
+    cliente_id: 1, canalPedido: 'TOTEM', itens: [{ produto_id: 1, quantidade: 1 }, { produto_id: 2, quantidade: 1 }],
   });
   assert.equal(pedido.status, 201);
   const ganho = await chamar('PUT', '/clientes/1/fidelidade/ganhar', {
-    pedido_id: pedido.json.id, quantidade: 2,
+    pedido_id: pedido.json.id, quantidade: 999,
   });
   assert.equal(ganho.status, 200);
   assert.equal(ganho.json.pontosGanhos, 2);
@@ -183,11 +212,11 @@ test('15. ganhar pontos do mesmo pedido duas vezes devolve 409', async () => {
     cliente_id: 1, canalPedido: 'APP', itens: [{ produto_id: 1, quantidade: 1 }],
   });
   const primeira = await chamar('PUT', '/clientes/1/fidelidade/ganhar', {
-    pedido_id: pedido.json.id, quantidade: 1,
+    pedido_id: pedido.json.id,
   });
   assert.equal(primeira.status, 200);
   const segunda = await chamar('PUT', '/clientes/1/fidelidade/ganhar', {
-    pedido_id: pedido.json.id, quantidade: 1,
+    pedido_id: pedido.json.id,
   });
   assert.equal(segunda.status, 409);
   assert.equal(segunda.json.erro.codigo, 'CONFLITO');
@@ -409,7 +438,7 @@ test('30. revogação é idempotente e bloqueia ganho e resgate até nova conces
   assert.ok(consulta.json.concedido_em);
   assert.ok(consulta.json.revogado_em);
   for (const [operacao, corpo] of [
-    ['ganhar', { pedido_id: 1, quantidade: 1 }],
+    ['ganhar', { pedido_id: 1 }],
     ['resgatar', { quantidade: 1 }],
   ]) {
     const bloqueado = await chamar('PUT', rota + '/' + operacao, corpo);
@@ -441,14 +470,33 @@ test('31. cliente autenticado só pode gerenciar o próprio consentimento', asyn
     const corpo = metodo === 'POST' ? { aceito: true } : null;
     assert.equal((await chamar(metodo, '/clientes/1/fidelidade/consentimento', corpo, tokenCliente)).status, 403);
   }
+  const fidelidade = propria.replace('/consentimento', '');
+  assert.equal((await chamar('GET', fidelidade, null, tokenCliente)).status, 200);
+  for (const rota of ['/clientes', '/pedidos', '/pagamentos']) {
+    assert.equal((await chamar('GET', rota, null, tokenCliente)).status, 403);
+  }
+  for (const [metodo, sufixo, corpo] of [
+    ['GET', '', null],
+    ['PUT', '/ganhar', { pedido_id: 1 }],
+    ['PUT', '/resgatar', { quantidade: 1 }],
+  ]) {
+    const resposta = await chamar(metodo, '/clientes/1/fidelidade' + sufixo, corpo, tokenCliente);
+    assert.equal(resposta.status, 403);
+    assert.equal(resposta.json.erro.codigo, 'PROIBIDO');
+  }
+  assert.equal((await chamar('PUT', fidelidade + '/ganhar', { pedido_id: 1 }, tokenCliente)).status, 400);
+  assert.equal((await chamar('PUT', fidelidade + '/resgatar', { quantidade: 1 }, tokenCliente)).status, 409);
   assert.equal((await chamar('DELETE', propria, null, tokenCliente)).status, 204);
 });
 
 test('32. cancelamento registra ator e transição uma vez, inclusive após reenvio', async () => {
+  const estoques = () => banco.prepare('SELECT estoque FROM produtos WHERE id IN (1, 2) ORDER BY id').all();
+  const antes = estoques();
   const pedido = await chamar('POST', '/pedidos', {
-    cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 1, quantidade: 1 }],
+    cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 1, quantidade: 1 }, { produto_id: 2, quantidade: 2 }],
   });
   assert.equal(pedido.status, 201);
+  assert.deepEqual(estoques().map(({ estoque }, i) => antes[i].estoque - estoque), [1, 2]);
   const id = pedido.json.id;
   const rota = `/pedidos/${id}/status`;
   assert.equal((await chamar('PUT', rota, { status: 'INVALIDO' })).status, 400);
@@ -458,6 +506,8 @@ test('32. cancelamento registra ator e transição uma vez, inclusive após reen
     assert.equal(cancelamento.status, 200);
     assert.equal(cancelamento.json.status, 'CANCELADO');
   }
+  assert.deepEqual(estoques(), antes);
+  assert.equal((await chamar('PUT', rota, { status: 'CRIADO' })).status, 409);
   const registros = banco.prepare("SELECT * FROM auditoria WHERE acao = 'CANCELAR_PEDIDO'").all();
   assert.equal(registros.length, 1);
   assert.equal(registros[0].usuario_id, 1);
@@ -525,6 +575,9 @@ async function prepararVendas() {
     ],
   });
   assert.equal(pedido.status, 201);
+  assert.equal((await chamar('POST', '/pagamentos', {
+    pedido_id: pedido.json.id, metodo: 'DINHEIRO', valor_pago: pedido.json.total,
+  })).status, 201);
   assert.equal((await chamar('PUT', `/pedidos/${pedido.json.id}/status`, { status: 'ENTREGUE' })).status, 200);
   const cancelado = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: queijo.id, quantidade: 8 }],
