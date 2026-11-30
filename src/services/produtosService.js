@@ -8,10 +8,13 @@ function criarServicoProdutos(db, unidades) {
     return { linhas, total };
   };
 
-  const criar = ({ nome, descricao, preco, unidade, unidade_id, artesao, estoque }) => {
+  const criar = ({ nome, descricao, preco, unidade, unidade_id, artesao, estoque = 0 }) => {
     if (!nome) throw erroValidacao('nome é obrigatório.');
     if (preco === undefined || Number.isNaN(Number(preco)) || Number(preco) < 0) {
       throw erroValidacao('preco deve ser um número maior ou igual a zero.');
+    }
+    if (!Number.isInteger(estoque) || estoque < 0) {
+      throw erroValidacao('estoque deve ser um inteiro maior ou igual a zero.');
     }
     let unidadeId = null;
     if (unidade_id != null) {
@@ -22,7 +25,7 @@ function criarServicoProdutos(db, unidades) {
     }
     const r = db.prepare(
       'INSERT INTO produtos (nome, descricao, preco, unidade, unidade_id, artesao, estoque) VALUES (?, ?, ?, ?, ?, ?, ?)'
-    ).run(nome, descricao || null, Number(preco), unidade || null, unidadeId, artesao || null, estoque || 0);
+    ).run(nome, descricao || null, Number(preco), unidade || null, unidadeId, artesao || null, estoque);
     return db.prepare('SELECT * FROM produtos WHERE id = ?').get(r.lastInsertRowid);
   };
 
@@ -36,7 +39,9 @@ function criarServicoProdutos(db, unidades) {
   // estoque é conflito (409), nunca deixa o estoque negativo.
   const movimentarEstoque = (id, tipo, quantidade) => {
     if (!['ENTRADA', 'SAIDA'].includes(tipo)) throw erroValidacao("tipo deve ser 'ENTRADA' ou 'SAIDA'.");
-    if (!quantidade || quantidade <= 0) throw erroValidacao('quantidade deve ser maior que zero.');
+    if (!Number.isInteger(quantidade) || quantidade <= 0) {
+      throw erroValidacao('quantidade deve ser um inteiro maior que zero.');
+    }
     const produto = buscarPorId(id);
     const saldo = tipo === 'ENTRADA' ? produto.estoque + quantidade : produto.estoque - quantidade;
     if (saldo < 0) throw erroConflito('Estoque insuficiente para essa saída.');

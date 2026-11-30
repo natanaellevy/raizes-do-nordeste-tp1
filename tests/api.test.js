@@ -638,3 +638,126 @@ test('37. os três relatórios exigem autenticação e perfil de gestão', async
     assert.equal(proibido.json.erro.codigo, 'PROIBIDO');
   }
 });
+
+async function cadastrarTitular(sufixo) {
+  const email = `titular-${sufixo}@teste.com`;
+  const senha = '12345678';
+  const nome = 'Titular de teste';
+  const conta = await chamar('POST', '/usuarios', { nome, email, senha });
+  assert.equal(conta.status, 201);
+  const cadastro = await chamar('POST', '/clientes', {
+    nome, email, telefone: '81999999901', cpf: '00000000000',
+  });
+  assert.equal(cadastro.status, 201);
+  const sessao = await chamar('POST', '/auth/login', { email, senha }, false);
+  assert.equal(sessao.status, 200);
+  return { cliente: cadastro.json, usuarioId: conta.json.id, token: sessao.json.token };
+}
+
+test('38. cliente cria e altera pedidos próprios e recebe 403 nos de terceiros', async () => {
+  const titular = await cadastrarTitular('pedidos');
+  const itens = [{ produto_id: 2, quantidade: 1 }];
+  const negado = await chamar('POST', '/pedidos', { cliente_id: 1, canalPedido: 'WEB', itens }, titular.token);
+  assert.equal(negado.status, 403);
+  assert.equal(negado.json.erro.codigo, 'PROIBIDO');
+  const pedido = await chamar('POST', '/pedidos', {
+    cliente_id: titular.cliente.id, canalPedido: 'WEB', itens,
+  }, titular.token);
+  assert.equal(pedido.status, 201);
+  assert.equal(pedido.json.cliente_id, titular.cliente.id);
+
+  const alheio = await chamar('PUT', '/pedidos/1/status', { status: 'CANCELADO' }, titular.token);
+  assert.equal(alheio.status, 403);
+  assert.equal(alheio.json.erro.codigo, 'PROIBIDO');
+  assert.equal(banco.prepare('SELECT status FROM pedidos WHERE id = 1').get().status, 'CRIADO');
+  const cancelado = await chamar('PUT', `/pedidos/${pedido.json.id}/status`, { status: 'CANCELADO' }, titular.token);
+  assert.equal(cancelado.status, 200);
+  assert.equal(cancelado.json.status, 'CANCELADO');
+});
+
+test('39. quantidades textuais e fracionárias retornam 400 e preservam o estoque e os pontos', async () => {
+  const estoque = () => banco.prepare('SELECT estoque FROM produtos WHERE id = 2').get().estoque;
+  const saldo = () => banco.prepare('SELECT pontos FROM clientes WHERE id = 1').get().pontos;
+  const estoqueAntes = estoque();
+  const saldoAntes = saldo();
+  for (const quantidade of ['abc', '2', 1.5]) {
+    for (const [metodo, rota, corpo] of [
+      ['POST', '/pedidos', { cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 2, quantidade }] }],
+      ['POST', '/produtos/2/estoque', { tipo: 'SAIDA', quantidade }],
+      ['POST', '/produtos', { nome: 'Estoque inválido', preco: 1, estoque: quantidade }],
+      ['PUT', '/clientes/1/fidelidade/resgatar', { quantidade }],
+    ]) {
+      const resultado = await chamar(metodo, rota, corpo);
+      assert.equal(resultado.status, 400, rota + ' com ' + JSON.stringify(quantidade));
+      assert.equal(resultado.json.erro.codigo, 'VALIDACAO');
+    }
+  }
+  assert.equal(estoque(), estoqueAntes);
+  assert(Number.isInteger(estoque()));
+  assert.equal(saldo(), saldoAntes);
+});
+
+test('40. pedido cancelado recusa pagamento e operações de pontos vinculadas', async () => {
+  const pedido = await chamar('POST', '/pedidos', {
+    cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 2, quantidade: 1 }],
+  });
+  assert.equal(pedido.status, 201);
+  const pedido_id = pedido.json.id;
+  assert.equal((await chamar('PUT', `/pedidos/${pedido_id}/status`, { status: 'CANCELADO' })).status, 200);
+  const saldoAntes = banco.prepare('SELECT pontos FROM clientes WHERE id = 1').get().pontos;
+  for (const [metodo, rota, corpo] of [
+    ['POST', '/pagamentos', { pedido_id, metodo: 'DINHEIRO', valor_pago: pedido.json.total }],
+    ['POST', '/pagamentos', { pedido_id, metodo: 'CARTAO', valor_pago: pedido.json.total, simularRecusa: true }],
+    ['PUT', '/clientes/1/fidelidade/ganhar', { pedido_id }],
+    ['PUT', '/clientes/1/fidelidade/resgatar', { pedido_id, quantidade: 1 }],
+  ]) {
+    const negado = await chamar(metodo, rota, corpo);
+    assert.equal(negado.status, 409, rota);
+    assert.match(negado.json.erro.mensagem, /cancelado/i);
+  }
+  assert.equal(banco.prepare('SELECT COUNT(*) AS total FROM pagamentos WHERE pedido_id = ?').get(pedido_id).total, 0);
+  assert.equal(banco.prepare('SELECT pontos FROM clientes WHERE id = 1').get().pontos, saldoAntes);
+});
+
+test('41. fidelidade soma um ponto por linha de item, independente de sua quantidade', async () => {
+  const pedido = await chamar('POST', '/pedidos', {
+    cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 2, quantidade: 3 }],
+  });
+  assert.equal(pedido.status, 201);
+  const rota = '/clientes/1/fidelidade';
+  const ganho = await chamar('PUT', rota + '/ganhar', { pedido_id: pedido.json.id });
+  assert.equal(ganho.status, 200);
+  assert.equal(ganho.json.pontosGanhos, 1);
+  const resgate = await chamar('PUT', rota + '/resgatar', { pedido_id: pedido.json.id, quantidade: 1 });
+  assert.equal(resgate.status, 200);
+});
+
+test('42. titular anonimiza o próprio cadastro e preserva o pedido com auditoria sem dados pessoais', async () => {
+  const titular = await cadastrarTitular('anonimizar');
+  const clienteId = titular.cliente.id;
+  const rota = `/clientes/${clienteId}/anonimizar`;
+  const pedido = await chamar('POST', '/pedidos', {
+    cliente_id: clienteId, canalPedido: 'WEB', itens: [{ produto_id: 2, quantidade: 1 }],
+  }, titular.token);
+  assert.equal(pedido.status, 201);
+  assert.equal((await chamar('POST', rota, null, false)).status, 401);
+  assert.equal((await chamar('POST', '/clientes/1/anonimizar', null, titular.token)).status, 403);
+  assert.equal((await chamar('POST', rota, null, titular.token)).status, 204);
+  assert.equal((await chamar('POST', rota)).status, 204);
+  const dados = banco.prepare('SELECT nome, email, telefone, cpf FROM clientes WHERE id = ?').get(clienteId);
+  assert.deepEqual({ ...dados }, { nome: 'Cliente anonimizado', email: null, telefone: null, cpf: null });
+  assert.equal(banco.prepare('SELECT cliente_id FROM pedidos WHERE id = ?').get(pedido.json.id).cliente_id, clienteId);
+  const registros = banco.prepare("SELECT * FROM auditoria WHERE acao = 'ANONIMIZAR_CLIENTE'").all();
+  assert.equal(registros.length, 1);
+  assert.equal(registros[0].usuario_id, titular.usuarioId);
+  assert.ok(registros[0].criado_em);
+  assert.deepEqual(JSON.parse(registros[0].dados), { cliente_id: clienteId });
+});
+
+test('43. Swagger documenta as duas operações de artesãos pelo caminho sem acento', async () => {
+  const resposta = await chamar('GET', '/openapi.json', null, false);
+  assert.equal(resposta.status, 200);
+  assert.ok(resposta.json.paths['/artesaos'].get);
+  assert.ok(resposta.json.paths['/artesaos'].post);
+  assert.equal(resposta.json.paths['/artesãos'], undefined);
+});

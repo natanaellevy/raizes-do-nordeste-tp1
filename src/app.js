@@ -30,10 +30,11 @@ function createApp(caminhoBanco) {
 
   const db = criarBanco(caminhoBanco || process.env.DB_PATH || './data/raizes.db');
   const unidades = criarServicoUnidades(db);
+  const clientes = criarServicoClientes(db);
   const servicos = {
     produtos: criarServicoProdutos(db, unidades),
-    clientes: criarServicoClientes(db),
-    pedidos: criarServicoPedidos(db),
+    clientes,
+    pedidos: criarServicoPedidos(db, clientes),
     pagamentos: criarServicoPagamentos(db),
     artesaos: criarServicoArtesaos(db),
     feiras: criarServicoFeiras(db),

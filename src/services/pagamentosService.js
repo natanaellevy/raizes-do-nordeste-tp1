@@ -25,22 +25,23 @@ function criarServicoPagamentos(db) {
     if (valor_pago === undefined || Number.isNaN(Number(valor_pago))) {
       throw erroValidacao('valor_pago deve ser um número.');
     }
-    const pedido = db.prepare('SELECT * FROM pedidos WHERE id = ?').get(pedido_id);
-    if (!pedido) throw erroNaoEncontrado('Pedido não encontrado.');
-    if (Number(valor_pago) < pedido.total) {
-      throw erroValidacao(`valor_pago (${valor_pago}) é menor que o total do pedido (${pedido.total}).`);
-    }
+    const resultado = emTransacao(db, () => {
+      const pedido = db.prepare('SELECT * FROM pedidos WHERE id = ?').get(pedido_id);
+      if (!pedido) throw erroNaoEncontrado('Pedido não encontrado.');
+      if (pedido.status === 'CANCELADO') throw erroConflito('Pedido cancelado não permite pagamento.');
+      if (Number(valor_pago) < pedido.total) {
+        throw erroValidacao(`valor_pago (${valor_pago}) é menor que o total do pedido (${pedido.total}).`);
+      }
 
-    // Resposta simulada da operadora (mock).
-    if (simularRecusa === true) {
-      const mock = { operadora: 'mock-pagamentos', status: 'NEGADO', motivo: 'Cartão recusado pela operadora (simulação).' };
-      db.prepare(
-        "INSERT INTO pagamentos (pedido_id, metodo, valor_pago, total, troco, status, mock_resposta) VALUES (?, ?, ?, ?, 0, 'NEGADO', ?)"
-      ).run(pedido_id, metodo, Number(valor_pago), pedido.total, JSON.stringify(mock));
-      throw new ErroApi(402, 'PAGAMENTO_NEGADO', 'Pagamento negado pela operadora (mock).');
-    }
+      // Uma recusa do mock é persistida antes de retornar o erro HTTP.
+      if (simularRecusa === true) {
+        const mock = { operadora: 'mock-pagamentos', status: 'NEGADO', motivo: 'Cartão recusado pela operadora (simulação).' };
+        db.prepare(
+          "INSERT INTO pagamentos (pedido_id, metodo, valor_pago, total, troco, status, mock_resposta) VALUES (?, ?, ?, ?, 0, 'NEGADO', ?)"
+        ).run(pedido.id, metodo, Number(valor_pago), pedido.total, JSON.stringify(mock));
+        return null;
+      }
 
-    return emTransacao(db, () => {
       if (temPagamentoAprovado(db, pedido.id)) {
         throw erroConflito('Esse pedido já tem um pagamento aprovado.');
       }
@@ -52,6 +53,8 @@ function criarServicoPagamentos(db) {
       const pagamento = db.prepare('SELECT * FROM pagamentos WHERE id = ?').get(r.lastInsertRowid);
       return { ...pagamento, mockResposta: JSON.parse(pagamento.mock_resposta) };
     });
+    if (!resultado) throw new ErroApi(402, 'PAGAMENTO_NEGADO', 'Pagamento negado pela operadora (mock).');
+    return resultado;
   };
 
   return { listar, criar };

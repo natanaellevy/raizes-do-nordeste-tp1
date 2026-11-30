@@ -50,6 +50,12 @@ function criarControladores(db, servicos) {
         return res.status(201).json(servicos.clientes.criar(req.body));
       } catch (e) { return next(e); }
     },
+    anonimizar: (req, res, next) => {
+      try {
+        servicos.clientes.anonimizar(req.params.id, req.usuario);
+        return res.sendStatus(204);
+      } catch (erro) { return next(erro); }
+    },
     fidelidade: (req, res, next) => {
       try {
         return res.json(servicos.clientes.fidelidade(req.params.id, req.usuario));
@@ -147,7 +153,7 @@ function criarControladores(db, servicos) {
     },
     criar: (req, res, next) => {
       try {
-        return res.status(201).json(servicos.pedidos.criar(req.body));
+        return res.status(201).json(servicos.pedidos.criar(req.body, req.usuario));
       } catch (e) { return next(e); }
     },
     atualizarStatus: (req, res, next) => {

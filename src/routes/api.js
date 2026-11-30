@@ -20,6 +20,7 @@ function criarRotas(controladores, segredoJwt) {
   // Clientes e fidelidade
   router.get('/clientes', exigirGestao, controladores.clientes.listar);
   router.post('/clientes', controladores.clientes.criar);
+  router.post('/clientes/:id/anonimizar', controladores.clientes.anonimizar);
   router.get('/clientes/:id/fidelidade', controladores.clientes.fidelidade);
   router.get('/clientes/:id/fidelidade/consentimento', controladores.clientes.consentimento);
   router.post('/clientes/:id/fidelidade/consentimento', controladores.clientes.registrarConsentimento);

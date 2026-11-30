@@ -285,6 +285,19 @@ const openapi = {
       get: { summary: 'Lista clientes, com paginação', responses: { 200: { description: 'Lista paginada.' }, 403: erro('Requer ADMIN ou GERENTE.') } },
       post: { summary: 'Cria cliente (CPF opcional)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Cliente' } } } }, responses: { 201: { description: 'Cliente criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
+    '/clientes/{id}/anonimizar': {
+      post: {
+        summary: 'Anonimiza nome, e-mail, telefone e CPF no cadastro do cliente',
+        description: 'O titular do cadastro, ADMIN ou GERENTE pode solicitar a anonimização. Preserva o histórico de pedidos e registra a ação em auditoria.',
+        parameters: [parametroId],
+        responses: {
+          204: { description: 'Cadastro anonimizado.' },
+          401: erro('Token inválido ou ausente.'),
+          403: erro('Requer o titular do cadastro, ADMIN ou GERENTE.'),
+          404: erro('Cliente não encontrado.'),
+        },
+      },
+    },
     '/clientes/{id}/fidelidade': {
       get: { summary: 'Consulta o saldo de pontos do cliente', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], responses: { 200: { description: 'Saldo de pontos.' }, 403: erro('Requer o titular do cadastro, ADMIN ou GERENTE.'), 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
@@ -310,18 +323,14 @@ const openapi = {
       },
     },
     '/clientes/{id}/fidelidade/ganhar': {
-      put: { summary: 'Ganha pontos pela soma das quantidades dos itens, uma só vez por pedido', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' } }, required: ['pedido_id'] } } } }, responses: { 200: { description: 'Pontos ganhos, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente ou pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Esse pedido já gerou pontos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      put: { summary: 'Ganha um ponto por linha de item comprado, uma só vez por pedido', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' } }, required: ['pedido_id'] } } } }, responses: { 200: { description: 'Pontos ganhos, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente ou pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Pedido cancelado, sem itens ou já pontuado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/clientes/{id}/fidelidade/resgatar': {
-      put: { summary: 'Resgata pontos (o saldo nunca fica negativo)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { quantidade: { type: 'integer' } }, required: ['quantidade'] } } } }, responses: { 200: { description: 'Pontos resgatados, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Saldo insuficiente.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
-    },
-    '/artesãos': {
-      get: { summary: 'Lista artesãos, com paginação', responses: { 200: { description: 'Lista paginada.' } } },
-      post: { summary: 'Cria artesão (ADMIN ou GERENTE, CPF opcional)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Artesao' } } } }, responses: { 201: { description: 'Artesão criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      put: { summary: 'Resgata pontos (o saldo nunca fica negativo)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { quantidade: { type: 'integer', minimum: 1 }, pedido_id: { type: 'integer', minimum: 1 } }, required: ['quantidade'] } } } }, responses: { 200: { description: 'Pontos resgatados, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Saldo insuficiente ou pedido cancelado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/artesaos': {
-      get: { summary: 'Alias sem acento de /artesãos (o Express 4 não casa o caminho acentuado; este é o endereço que funciona)', responses: { 200: { description: 'Lista paginada.' } } },
-      post: { summary: 'Alias sem acento de /artesãos (ADMIN ou GERENTE)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Artesao' } } } }, responses: { 201: { description: 'Artesão criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      get: { summary: 'Lista artesãos, com paginação', responses: { 200: { description: 'Lista paginada.' } } },
+      post: { summary: 'Cria artesão (ADMIN ou GERENTE, CPF opcional)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Artesao' } } } }, responses: { 201: { description: 'Artesão criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/unidades': {
       get: {
@@ -349,10 +358,10 @@ const openapi = {
     },
     '/pedidos': {
       get: { summary: 'Lista pedidos, com paginação e filtros ?canalPedido=&status=', responses: { 200: { description: 'Lista paginada.' }, 403: erro('Requer ADMIN ou GERENTE.') } },
-      post: { summary: 'Cria pedido com itens, canalPedido e total calculado', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { cliente_id: { type: 'integer' }, canalPedido: { type: 'string', enum: ['APP', 'TOTEM', 'BALCAO', 'PICKUP', 'WEB'] }, itens: { type: 'array', items: { type: 'object', properties: { produto_id: { type: 'integer' }, quantidade: { type: 'integer' } } } } }, required: ['cliente_id', 'canalPedido', 'itens'] } } } }, responses: { 201: { description: 'Pedido criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Estoque insuficiente.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      post: { summary: 'Cria pedido com itens, canalPedido e total calculado', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { cliente_id: { type: 'integer' }, canalPedido: { type: 'string', enum: ['APP', 'TOTEM', 'BALCAO', 'PICKUP', 'WEB'] }, itens: { type: 'array', items: { type: 'object', properties: { produto_id: { type: 'integer' }, quantidade: { type: 'integer' } } } } }, required: ['cliente_id', 'canalPedido', 'itens'] } } } }, responses: { 201: { description: 'Pedido criado.' }, 403: erro('Cliente sem acesso ao cadastro informado.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Estoque insuficiente.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/pedidos/{id}/status': {
-      put: { summary: 'Atualiza o status do pedido', description: 'PREPARANDO, PRONTO e ENTREGUE exigem pagamento aprovado. Cancelar devolve o estoque e encerra o pedido.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string', enum: ['CRIADO', 'PREPARANDO', 'PRONTO', 'ENTREGUE', 'CANCELADO'] } }, required: ['status'] } } } }, responses: { 200: { description: 'Pedido atualizado.' }, 409: erro('Pedido sem pagamento aprovado ou já cancelado.'), 404: { description: 'Pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      put: { summary: 'Atualiza o status do pedido', description: 'PREPARANDO, PRONTO e ENTREGUE exigem pagamento aprovado. Cancelar devolve o estoque e encerra o pedido.', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { status: { type: 'string', enum: ['CRIADO', 'PREPARANDO', 'PRONTO', 'ENTREGUE', 'CANCELADO'] } }, required: ['status'] } } } }, responses: { 200: { description: 'Pedido atualizado.' }, 403: erro('Cliente sem acesso ao pedido.'), 409: erro('Pedido sem pagamento aprovado ou já cancelado.'), 404: { description: 'Pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/relatorios/vendas-por-unidade': relatorio(
       'Lista vendas por unidade', 'VendasPorUnidade',
@@ -365,7 +374,7 @@ const openapi = {
       'Ordena pela quantidade de unidades vendidas, da maior para a menor.'),
     '/pagamentos': {
       get: { summary: 'Lista pagamentos, com paginação', responses: { 200: { description: 'Lista paginada.' }, 403: erro('Requer ADMIN ou GERENTE.') } },
-      post: { summary: 'Registra pagamento SIMULADO (mock). simularRecusa=true nega o pagamento (402). Troco só em DINHEIRO.', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' }, metodo: { type: 'string', example: 'DINHEIRO' }, valor_pago: { type: 'number' }, simularRecusa: { type: 'boolean' } }, required: ['pedido_id', 'metodo', 'valor_pago'] } } } }, responses: { 201: { description: 'Pagamento aprovado (mock).' }, 409: erro('Esse pedido já tem um pagamento aprovado.'), 402: { description: 'Pagamento negado pela operadora (mock).', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      post: { summary: 'Registra pagamento SIMULADO (mock). simularRecusa=true nega o pagamento (402). Troco só em DINHEIRO.', requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' }, metodo: { type: 'string', example: 'DINHEIRO' }, valor_pago: { type: 'number' }, simularRecusa: { type: 'boolean' } }, required: ['pedido_id', 'metodo', 'valor_pago'] } } } }, responses: { 201: { description: 'Pagamento aprovado (mock).' }, 409: erro('Pedido cancelado ou com pagamento aprovado.'), 402: { description: 'Pagamento negado pela operadora (mock).', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
   },
 };

@@ -10,7 +10,7 @@ pagamento simulado (mock), status do pedido, estoque, fidelidade,
 artesãos, feiras, posts e unidades. Todos os 19 endpoints da tabela
 do rascunho estão implementados.
 
-A API tem 31 endpoints. Os 25 da base estão na tabela abaixo. O Bloco 2 acrescenta três operações de consentimento e três relatórios.
+A API tem 32 endpoints. Os 25 da base estão na tabela abaixo. O Bloco 2 acrescenta três operações de consentimento e três relatórios. O Bloco 4 acrescenta a anonimização do cliente.
 
 | Verbo | Rota | O que faz |
 | --- | --- | --- |
@@ -32,8 +32,8 @@ A API tem 31 endpoints. Os 25 da base estão na tabela abaixo. O Bloco 2 acresce
 | PUT | /pedidos/{id}/status | Muda status: CRIADO, PREPARANDO, PRONTO, ENTREGUE, CANCELADO |
 | GET | /pagamentos | Lista pagamentos, com paginação |
 | POST | /pagamentos | Pagamento SIMULADO (mock). Troco só em DINHEIRO |
-| POST | /artesãos | Cria artesão (ADMIN ou GERENTE, CPF opcional, 201) |
-| GET | /artesãos | Lista artesãos, com paginação |
+| POST | /artesaos | Cria artesão (ADMIN ou GERENTE, CPF opcional, 201) |
+| GET | /artesaos | Lista artesãos, com paginação |
 | POST | /feiras | Cria feira, com artesãos participantes (201, ADMIN ou GERENTE) |
 | POST | /posts | Cria post da feira, texto obrigatório (201, ADMIN ou GERENTE) |
 | POST | /unidades | Cria unidade (ADMIN ou GERENTE, 201) |
@@ -57,10 +57,7 @@ texto `unidade` continua aceitando a medida de venda, como `"porção"`.
 Produtos sem vínculo continuam disponíveis em `GET /produtos`.
 Use `?page=1&limit=10` nas duas listagens de unidades e cardápio.
 
-Atenção: a rota da tabela é `/artesãos`, mas o Express 4 não casa o
-caminho acentuado (o cliente HTTP manda `%C3%A3`). O mesmo controlador
-também responde em `/artesaos`, sem acento, que é o endereço que
-funciona de verdade.
+Use `/artesaos` para listar ou cadastrar artesãos.
 
 O sistema calcula o total do pedido. A criação do pedido, dos itens e a baixa
 de estoque ocorrem na mesma transação. Estoque insuficiente retorna 409.
@@ -68,12 +65,16 @@ Um pagamento aprovado é obrigatório para passar a `PREPARANDO`, `PRONTO`
 ou `ENTREGUE`. Um segundo pagamento aprovado para o mesmo pedido retorna
 409. O mock retorna 402 quando recebe `simularRecusa: true`.
 Cancelar dispensa pagamento, devolve o estoque uma única vez e encerra o pedido.
+Pedidos cancelados recusam pagamento e movimentações de pontos vinculadas (409).
+CLIENTE só pode criar pedidos e atualizar o status para o próprio cadastro.
+As quantidades devem ser números inteiros positivos.
 
 As listagens de clientes, pedidos e pagamentos exigem ADMIN ou GERENTE.
 Somente o titular do cadastro ou esses perfis podem consultar o saldo,
-ganhar ou resgatar pontos. O ganho recebe `pedido_id` e soma as quantidades
-dos itens gravados, uma vez por pedido. Ganho repetido e resgate acima do
-saldo retornam 409.
+ganhar ou resgatar pontos. O ganho recebe `pedido_id` e concede um ponto por
+linha de item comprada, independentemente da quantidade nessa linha. O resgate
+continua disponível pelo saldo e aceita `pedido_id` quando vinculado a um
+pedido. Ganho repetido e resgate acima do saldo retornam 409.
 
 ## Relatórios
 
@@ -109,6 +110,13 @@ expressa do titular em atendimento.
 
 Ganhar ou resgatar pontos sem consentimento ativo retorna 403. A revogação
 preserva o saldo e o histórico de concessões e movimentos.
+
+## Anonimização do cadastro
+
+`POST /clientes/{id}/anonimizar` retorna 204 e substitui o nome por
+`Cliente anonimizado`, limpando e-mail, telefone e CPF. O titular autenticado,
+ADMIN ou GERENTE pode solicitar a operação. O histórico de pedidos é preservado
+e a auditoria registra o ator e o ID do cadastro anonimizado.
 
 ## Como rodar
 
