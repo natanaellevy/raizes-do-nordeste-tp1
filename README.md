@@ -167,12 +167,19 @@ selecionados para cada ação, sem senha ou token.
 
 ## Postman
 
-Importe `postman/raizes-do-nordeste-tp1.postman_collection.json` e
-execute as chamadas em ordem com a API local em execução. O item 1
-salva o JWT e o refresh token nas variáveis da coleção. O item 11
-simula um pagamento negado. Os itens 20 a 26 renovam a sessão,
-cadastram e consultam um usuário, listam unidades, criam um produto
-vinculado à unidade do item 12, consultam seu estoque e encerram a sessão.
+Importe `postman/raizes-do-nordeste-tp1.postman_collection.json`. Use um
+banco de demonstração novo com o seed para os exemplos que referenciam IDs fixos.
+A coleção contém 34 requisições nas pastas Auth, Produtos, Pedidos, Pagamento
+e Erros.
+
+1. Faça login em Auth. A requisição salva o JWT e o refresh token.
+2. Execute Produtos e depois Pedidos. Registre o consentimento antes de
+   ganhar e resgatar pontos. Para ver resultados nos relatórios, marque um
+   pedido como `ENTREGUE` em Atualizar status do pedido.
+3. Execute Pagamento e Erros. O teste de resgate sem consentimento depende
+   da revogação em Pedidos.
+4. Execute Encerrar sessão em Auth ao final. No Collection Runner, desmarque
+   essa requisição durante o fluxo e execute-a separadamente.
 
 ## Declaração de uso de IA
 
