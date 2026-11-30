@@ -291,7 +291,12 @@ const openapi = {
         description: 'O titular do cadastro, ADMIN ou GERENTE pode solicitar a anonimização. Preserva o histórico de pedidos e registra a ação em auditoria.',
         parameters: [parametroId],
         responses: {
-          204: { description: 'Cadastro anonimizado.' },
+          200: {
+            description: 'Cadastro anonimizado.',
+            content: { 'application/json': { schema: {
+              type: 'object', properties: { mensagem: { type: 'string', example: 'Cadastro anonimizado.' } },
+            } } },
+          },
           401: erro('Token inválido ou ausente.'),
           403: erro('Requer o titular do cadastro, ADMIN ou GERENTE.'),
           404: erro('Cliente não encontrado.'),
@@ -323,7 +328,7 @@ const openapi = {
       },
     },
     '/clientes/{id}/fidelidade/ganhar': {
-      put: { summary: 'Ganha um ponto por linha de item comprado, uma só vez por pedido', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' } }, required: ['pedido_id'] } } } }, responses: { 200: { description: 'Pontos ganhos, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente ou pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Pedido cancelado, sem itens ou já pontuado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      put: { summary: 'Ganha um ponto por item comprado, somando as quantidades do pedido uma única vez', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { pedido_id: { type: 'integer' } }, required: ['pedido_id'] } } } }, responses: { 200: { description: 'Pontos ganhos, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente ou pedido não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Pedido cancelado, sem itens ou já pontuado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/clientes/{id}/fidelidade/resgatar': {
       put: { summary: 'Resgata pontos (o saldo nunca fica negativo)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { quantidade: { type: 'integer', minimum: 1 }, pedido_id: { type: 'integer', minimum: 1 } }, required: ['quantidade'] } } } }, responses: { 200: { description: 'Pontos resgatados, com saldo atualizado.' }, 403: erro('Requer consentimento ativo e acesso do titular, ADMIN ou GERENTE.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Cliente não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 409: { description: 'Saldo insuficiente ou pedido cancelado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },

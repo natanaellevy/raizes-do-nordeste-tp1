@@ -53,7 +53,7 @@ function criarControladores(db, servicos) {
     anonimizar: (req, res, next) => {
       try {
         servicos.clientes.anonimizar(req.params.id, req.usuario);
-        return res.sendStatus(204);
+        return res.json({ mensagem: 'Cadastro anonimizado.' });
       } catch (erro) { return next(erro); }
     },
     fidelidade: (req, res, next) => {

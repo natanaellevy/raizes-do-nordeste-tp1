@@ -497,36 +497,100 @@
       "name": "Pedidos",
       "item": [
         {
-          "name": "17. Criar cliente",
-          "request": {
-            "auth": {
-              "bearer": [
-                {
-                  "key": "token",
-                  "type": "string",
-                  "value": "{{token}}"
-                }
-              ],
-              "type": "bearer"
-            },
-            "body": {
-              "mode": "raw",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
+          "name": "Clientes",
+          "item": [
+            {
+              "name": "17. Criar cliente",
+              "request": {
+                "auth": {
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "type": "string",
+                      "value": "{{token}}"
+                    }
+                  ],
+                  "type": "bearer"
+                },
+                "body": {
+                  "mode": "raw",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  },
+                  "raw": "{\n  \"nome\": \"Cliente Exemplo\",\n  \"email\": \"cliente@raizes.com.br\",\n  \"telefone\": \"61999999999\"\n}"
+                },
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "POST",
+                "url": "{{baseUrl}}/clientes"
               },
-              "raw": "{\n  \"nome\": \"Cliente Exemplo\",\n  \"email\": \"cliente@raizes.com.br\",\n  \"telefone\": \"61999999999\"\n}"
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "if (pm.response.code === 201) pm.collectionVariables.set('clienteDemoId', pm.response.json().id);"
+                    ]
+                  }
+                }
+              ]
             },
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              }
-            ],
-            "method": "POST",
-            "url": "{{baseUrl}}/clientes"
-          }
+            {
+              "name": "36. Anonimizar cliente",
+              "request": {
+                "method": "POST",
+                "auth": {
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "type": "string",
+                      "value": "{{token}}"
+                    }
+                  ],
+                  "type": "bearer"
+                },
+                "url": "{{baseUrl}}/clientes/{{clienteDemoId}}/anonimizar",
+                "description": "Anonimiza o cadastro de demonstração criado na requisição anterior."
+              },
+              "response": [
+                {
+                  "name": "Cadastro anonimizado",
+                  "originalRequest": {
+                    "method": "POST",
+                    "auth": {
+                      "bearer": [
+                        {
+                          "key": "token",
+                          "type": "string",
+                          "value": "{{token}}"
+                        }
+                      ],
+                      "type": "bearer"
+                    },
+                    "url": "{{baseUrl}}/clientes/{{clienteDemoId}}/anonimizar",
+                    "description": "Anonimiza o cadastro de demonstração criado na requisição anterior."
+                  },
+                  "status": "OK",
+                  "code": 200,
+                  "_postman_previewlanguage": "json",
+                  "header": [
+                    {
+                      "key": "Content-Type",
+                      "value": "application/json"
+                    }
+                  ],
+                  "body": "{\n  \"mensagem\": \"Cadastro anonimizado.\"\n}"
+                }
+              ]
+            }
+          ]
         },
         {
           "name": "18. Criar pedido",
@@ -1088,6 +1152,10 @@
     },
     {
       "key": "pedidoId",
+      "value": ""
+    },
+    {
+      "key": "clienteDemoId",
       "value": ""
     }
   ]

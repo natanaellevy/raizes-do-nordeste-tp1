@@ -116,7 +116,7 @@ function criarServicoClientes(db) {
     ).get(pedido_id);
     if (jaGanhou) throw erroConflito('Esse pedido já gerou pontos.');
     const { quantidade } = db.prepare(
-      'SELECT COUNT(*) AS quantidade FROM pedido_itens WHERE pedido_id = ?'
+      'SELECT COALESCE(SUM(quantidade), 0) AS quantidade FROM pedido_itens WHERE pedido_id = ?'
     ).get(pedido_id);
     if (quantidade <= 0) throw erroConflito('Esse pedido não tem itens para gerar pontos.');
     const novoSaldo = cliente.pontos + quantidade;

@@ -719,7 +719,7 @@ test('40. pedido cancelado recusa pagamento e operações de pontos vinculadas',
   assert.equal(banco.prepare('SELECT pontos FROM clientes WHERE id = 1').get().pontos, saldoAntes);
 });
 
-test('41. fidelidade soma um ponto por linha de item, independente de sua quantidade', async () => {
+test('41. três unidades de um mesmo produto geram três pontos', async () => {
   const pedido = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 2, quantidade: 3 }],
   });
@@ -727,7 +727,7 @@ test('41. fidelidade soma um ponto por linha de item, independente de sua quanti
   const rota = '/clientes/1/fidelidade';
   const ganho = await chamar('PUT', rota + '/ganhar', { pedido_id: pedido.json.id });
   assert.equal(ganho.status, 200);
-  assert.equal(ganho.json.pontosGanhos, 1);
+  assert.equal(ganho.json.pontosGanhos, 3);
   const resgate = await chamar('PUT', rota + '/resgatar', { pedido_id: pedido.json.id, quantidade: 1 });
   assert.equal(resgate.status, 200);
 });
@@ -742,8 +742,10 @@ test('42. titular anonimiza o próprio cadastro e preserva o pedido com auditori
   assert.equal(pedido.status, 201);
   assert.equal((await chamar('POST', rota, null, false)).status, 401);
   assert.equal((await chamar('POST', '/clientes/1/anonimizar', null, titular.token)).status, 403);
-  assert.equal((await chamar('POST', rota, null, titular.token)).status, 204);
-  assert.equal((await chamar('POST', rota)).status, 204);
+  const resposta = await chamar('POST', rota, null, titular.token);
+  assert.equal(resposta.status, 200);
+  assert.deepEqual(resposta.json, { mensagem: 'Cadastro anonimizado.' });
+  assert.equal((await chamar('POST', rota)).status, 200);
   const dados = banco.prepare('SELECT nome, email, telefone, cpf FROM clientes WHERE id = ?').get(clienteId);
   assert.deepEqual({ ...dados }, { nome: 'Cliente anonimizado', email: null, telefone: null, cpf: null });
   assert.equal(banco.prepare('SELECT cliente_id FROM pedidos WHERE id = ?').get(pedido.json.id).cliente_id, clienteId);

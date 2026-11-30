@@ -72,7 +72,7 @@ As quantidades devem ser números inteiros positivos.
 As listagens de clientes, pedidos e pagamentos exigem ADMIN ou GERENTE.
 Somente o titular do cadastro ou esses perfis podem consultar o saldo,
 ganhar ou resgatar pontos. O ganho recebe `pedido_id` e concede um ponto por
-linha de item comprada, independentemente da quantidade nessa linha. O resgate
+item comprado, somando as quantidades de todas as linhas do pedido. O resgate
 continua disponível pelo saldo e aceita `pedido_id` quando vinculado a um
 pedido. Ganho repetido e resgate acima do saldo retornam 409.
 
@@ -113,7 +113,7 @@ preserva o saldo e o histórico de concessões e movimentos.
 
 ## Anonimização do cadastro
 
-`POST /clientes/{id}/anonimizar` retorna 204 e substitui o nome por
+`POST /clientes/{id}/anonimizar` retorna 200 e substitui o nome por
 `Cliente anonimizado`, limpando e-mail, telefone e CPF. O titular autenticado,
 ADMIN ou GERENTE pode solicitar a operação. O histórico de pedidos é preservado
 e a auditoria registra o ator e o ID do cadastro anonimizado.
@@ -184,7 +184,7 @@ selecionados para cada ação, sem senha ou token.
 
 Importe `postman/raizes-do-nordeste-tp1.postman_collection.json`. Use um
 banco de demonstração novo com o seed para os exemplos que referenciam IDs fixos.
-A coleção contém 35 requisições nas pastas Auth, Produtos, Pedidos, Pagamento
+A coleção contém 36 requisições nas pastas Auth, Produtos, Pedidos, Pagamento
 e Erros.
 
 1. Faça login em Auth. A requisição salva o JWT e o refresh token.
