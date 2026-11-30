@@ -23,6 +23,11 @@ const { tratarErro } = require('./utils/errors');
 const { openapi } = require('./swagger');
 
 function createApp(caminhoBanco) {
+  const segredoJwt = process.env.JWT_SECRET;
+  if (!segredoJwt?.trim()) {
+    throw new Error('JWT_SECRET é obrigatório para iniciar a API.');
+  }
+
   const db = criarBanco(caminhoBanco || process.env.DB_PATH || './data/raizes.db');
   const unidades = criarServicoUnidades(db);
   const servicos = {
@@ -46,8 +51,8 @@ function createApp(caminhoBanco) {
   app.get('/health', (req, res) => res.json({ status: 'ok' }));
   app.use('/docs', swaggerUi.serve, swaggerUi.setup(openapi));
   app.get('/openapi.json', (req, res) => res.json(openapi));
-  app.use('/auth', criarRotaAuth(criarControladorAuth(criarServicoAuth(db))));
-  app.use('/', criarRotas(controladores));
+  app.use('/auth', criarRotaAuth(criarControladorAuth(criarServicoAuth(db, segredoJwt))));
+  app.use('/', criarRotas(controladores, segredoJwt));
 
   // Erro 404 para rota desconhecida, no mesmo formato padrão.
   app.use((req, res) => res.status(404).json({ erro: { codigo: 'NAO_ENCONTRADO', mensagem: 'Rota não encontrada.' } }));

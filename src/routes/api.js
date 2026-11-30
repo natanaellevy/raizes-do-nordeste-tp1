@@ -1,11 +1,11 @@
 // Rotas: só dizem qual verbo e endereço chamam qual controlador.
 // Criar produto e mexer no estoque exigem ADMIN ou GERENTE.
 const express = require('express');
-const { autenticar, exigirPerfil } = require('../middleware/auth');
+const { criarAutenticacao, exigirPerfil } = require('../middleware/auth');
 
-function criarRotas(controladores) {
+function criarRotas(controladores, segredoJwt) {
   const router = express.Router();
-  router.use(autenticar);
+  router.use(criarAutenticacao(segredoJwt));
 
   // Usuários
   router.post('/usuarios', controladores.usuarios.criar);

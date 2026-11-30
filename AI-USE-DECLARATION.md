@@ -20,3 +20,24 @@ havia tempo hábil para escrever todo o código sozinho naquele dia.
   aluno revisou antes da entrega.
 - Pagamento: nenhum pagamento real foi implementado. O pagamento é
   simulado (mock), como pede o Roteiro. Não há chave real de pagamento.
+
+## Bloco 2 e revisão dos recursos do Bloco 1
+
+O aluno definiu o escopo, os requisitos e as restrições do Bloco 2. O
+Codex (OpenAI), executado na nuvem, implementou as seguintes partes a pedido
+do aluno:
+
+- Consentimento de fidelidade. Criou o registro de finalidade, concessão e
+  revogação e integrou a exigência de consentimento ativo ao ganho e ao
+  resgate de pontos.
+- Auditoria. Registrou cancelamentos, tentativas de login e ajustes de pontos
+  com contexto da operação, sem armazenar senhas ou tokens no log.
+- Relatórios. Implementou vendas por unidade, vendas por região e produtos
+  mais consumidos, com autenticação, paginação e documentação.
+
+O registro e a consulta de usuários por perfil já integravam o Bloco 1
+(commit `05d2ef1`), assim como a renovação e a revogação de sessões por
+refresh e logout (commit `b6a2697`). O Git registra Levy Monteiro como
+autor dos dois commits. O Codex manteve essas implementações e revisou
+ambas junto com as três entregas do Bloco 2. Os testes automatizados
+cobriram as cinco áreas, com 37 testes passando na suíte completa.

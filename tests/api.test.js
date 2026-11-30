@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { randomBytes } = require('node:crypto');
 const bcrypt = require('bcryptjs');
 const { createApp } = require('../src/app');
 
@@ -31,6 +32,7 @@ async function chamar(metodo, rota, corpo, tokenAcesso = token) {
 }
 
 before(async () => {
+  process.env.JWT_SECRET = randomBytes(32).toString('hex');
   const { app, db } = createApp(bancoTemp);
   banco = db;
   db.prepare(

@@ -4,16 +4,18 @@
 const jwt = require('jsonwebtoken');
 const { erroNaoAutorizado, erroProibido } = require('../utils/errors');
 
-function autenticar(req, res, next) {
-  const cabecalho = req.headers.authorization || '';
-  const token = cabecalho.replace('Bearer ', '');
-  if (!token) return next(erroNaoAutorizado());
-  try {
-    req.usuario = jwt.verify(token, process.env.JWT_SECRET || 'troque-esta-chave-secreta-por-outra');
-    return next();
-  } catch (e) {
-    return next(erroNaoAutorizado());
-  }
+function criarAutenticacao(segredoJwt) {
+  return function autenticar(req, res, next) {
+    const cabecalho = req.headers.authorization || '';
+    const token = cabecalho.replace('Bearer ', '');
+    if (!token) return next(erroNaoAutorizado());
+    try {
+      req.usuario = jwt.verify(token, segredoJwt);
+      return next();
+    } catch (e) {
+      return next(erroNaoAutorizado());
+    }
+  };
 }
 
 // Só deixa passar quem tem um dos perfis listados.
@@ -26,4 +28,4 @@ function exigirPerfil(...perfis) {
   };
 }
 
-module.exports = { autenticar, exigirPerfil };
+module.exports = { criarAutenticacao, exigirPerfil };

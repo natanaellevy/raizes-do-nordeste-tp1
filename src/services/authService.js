@@ -14,10 +14,10 @@ function hashRefresh(refreshToken) {
   return createHash('sha256').update(refreshToken).digest('hex');
 }
 
-function criarServicoAuth(db) {
+function criarServicoAuth(db, segredoJwt) {
   const criarSessao = (usuario) => {
     const dados = { id: usuario.id, nome: usuario.nome, perfil: usuario.perfil };
-    const token = jwt.sign(dados, process.env.JWT_SECRET || 'troque-esta-chave-secreta-por-outra',
+    const token = jwt.sign(dados, segredoJwt,
       { expiresIn: '8h', jwtid: randomUUID() });
     const refreshToken = randomBytes(32).toString('hex');
     const agora = Date.now();

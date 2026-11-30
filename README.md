@@ -34,8 +34,8 @@ A API tem 31 endpoints. Os 25 da base estão na tabela abaixo. O Bloco 2 acresce
 | POST | /pagamentos | Pagamento SIMULADO (mock). Troco só em DINHEIRO |
 | POST | /artesãos | Cria artesão (ADMIN ou GERENTE, CPF opcional, 201) |
 | GET | /artesãos | Lista artesãos, com paginação |
-| POST | /feiras | Cria feira, com artesãos participantes (201) |
-| POST | /posts | Cria post da feira, texto obrigatório (201) |
+| POST | /feiras | Cria feira, com artesãos participantes (201, ADMIN ou GERENTE) |
+| POST | /posts | Cria post da feira, texto obrigatório (201, ADMIN ou GERENTE) |
 | POST | /unidades | Cria unidade (ADMIN ou GERENTE, 201) |
 | GET | /unidades | Lista unidades, com paginação |
 | GET | /unidades/{id}/cardapio | Lista produtos da unidade e o estoque atual, com paginação |
@@ -109,6 +109,7 @@ preserva o saldo e o histórico de concessões e movimentos.
 ```bash
 npm install
 cp .env.example .env
+# Preencha JWT_SECRET no .env com um segredo aleatório antes de iniciar a API.
 npm run seed
 npm start
 ```
@@ -119,7 +120,7 @@ OpenAPI em http://localhost:3000/openapi.json.
 
 Login de exemplo (criado pelo seed): `admin@raizes.com.br` / `admin123`.
 Outros usuários do seed: `gerente@raizes.com.br` e `cliente@raizes.com.br`,
-com a mesma senha. Troque a senha e o JWT_SECRET antes de usar de verdade.
+com a mesma senha. Troque essas senhas antes de usar de verdade.
 
 ## Promoções e campanhas futuras
 
