@@ -13,6 +13,7 @@ const bancoTemp = path.join(os.tmpdir(), `raizes-teste-${Date.now()}.db`);
 let servidor;
 let base;
 let token;
+let banco;
 
 async function chamar(metodo, rota, corpo, tokenAcesso = token) {
   const res = await fetch(base + rota, {
@@ -31,6 +32,7 @@ async function chamar(metodo, rota, corpo, tokenAcesso = token) {
 
 before(async () => {
   const { app, db } = createApp(bancoTemp);
+  banco = db;
   db.prepare(
     "INSERT INTO usuarios (nome, email, senha_hash, perfil) VALUES ('Admin', 'admin@raizes.com.br', ?, 'ADMIN')"
   ).run(bcrypt.hashSync('admin123', 10));
@@ -47,6 +49,7 @@ before(async () => {
 
 after(() => {
   servidor.close();
+  banco.close();
   try { fs.unlinkSync(bancoTemp); } catch { /* já apagado */ }
 });
 
@@ -156,7 +159,7 @@ test('13. criar artesão sem nome devolve 400', async () => {
 
 test('14. ganhar pontos e resgatar devolve 200 com saldo certo', async () => {
   const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
-  assert.ok([201, 409].includes(consentimento.status));
+  assert.equal(consentimento.status, 201);
   const pedido = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'TOTEM', itens: [{ produto_id: 1, quantidade: 2 }],
   });
@@ -174,8 +177,6 @@ test('14. ganhar pontos e resgatar devolve 200 com saldo certo', async () => {
 });
 
 test('15. ganhar pontos do mesmo pedido duas vezes devolve 409', async () => {
-  const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
-  assert.ok([201, 409].includes(consentimento.status));
   const pedido = await chamar('POST', '/pedidos', {
     cliente_id: 1, canalPedido: 'APP', itens: [{ produto_id: 1, quantidade: 1 }],
   });
@@ -191,8 +192,6 @@ test('15. ganhar pontos do mesmo pedido duas vezes devolve 409', async () => {
 });
 
 test('16. resgatar mais pontos que o saldo devolve 409', async () => {
-  const consentimento = await chamar('POST', '/clientes/1/fidelidade/consentimento', { aceito: true });
-  assert.ok([201, 409].includes(consentimento.status));
   const r = await chamar('PUT', '/clientes/1/fidelidade/resgatar', { quantidade: 999 });
   assert.equal(r.status, 409);
   assert.equal(r.json.erro.codigo, 'CONFLITO');
@@ -361,4 +360,226 @@ test('27. cardápio e criação de produto recusam unidade inexistente', async (
   const produto = await chamar('POST', '/produtos', { nome: 'Tapioca', preco: 10, unidade_id: 9999 });
   assert.equal(produto.status, 404);
   assert.equal(produto.json.erro.codigo, 'NAO_ENCONTRADO');
+});
+
+test('28. consulta de consentimento retorna finalidade e estado inicial', async () => {
+  const cliente = await chamar('POST', '/clientes', { nome: 'Sem consentimento', telefone: '81999999999' });
+  assert.equal(cliente.status, 201);
+  const rota = `/clientes/${cliente.json.id}/fidelidade/consentimento`;
+  const consulta = await chamar('GET', rota);
+  assert.equal(consulta.status, 200);
+  assert.deepEqual(consulta.json, {
+    cliente_id: cliente.json.id,
+    finalidade: 'Acumular e resgatar pontos no programa de fidelidade.',
+    concedido_em: null,
+    revogado_em: null,
+    ativo: false,
+  });
+  assert.equal((await chamar('GET', rota, null, false)).status, 401);
+  assert.equal((await chamar('GET', '/clientes/99999/fidelidade/consentimento')).status, 404);
+});
+
+test('29. concessão de consentimento exige aceitação explícita e impede duplicatas', async () => {
+  const cliente = await chamar('POST', '/clientes', { nome: 'Cliente LGPD', telefone: '81999999998' });
+  assert.equal(cliente.status, 201);
+  const rota = `/clientes/${cliente.json.id}/fidelidade/consentimento`;
+  const invalido = await chamar('POST', rota, { aceito: false });
+  assert.equal(invalido.status, 400);
+  assert.equal(invalido.json.erro.codigo, 'VALIDACAO');
+  const registro = await chamar('POST', rota, { aceito: true });
+  assert.equal(registro.status, 201);
+  assert.equal(registro.json.ativo, true);
+  assert.match(registro.json.concedido_em, /^\d{4}-\d\d-\d\d /);
+  assert.equal(registro.json.revogado_em, null);
+  assert.equal((await chamar('POST', rota, { aceito: true })).status, 409);
+  assert.deepEqual((await chamar('GET', rota)).json, registro.json);
+});
+
+test('30. revogação é idempotente e bloqueia ganho e resgate até nova concessão', async () => {
+  const rota = '/clientes/1/fidelidade';
+  const saldo = (await chamar('GET', rota)).json.pontos;
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    assert.equal((await chamar('DELETE', rota + '/consentimento')).status, 204);
+  }
+  const consulta = await chamar('GET', rota + '/consentimento');
+  assert.equal(consulta.status, 200);
+  assert.equal(consulta.json.ativo, false);
+  assert.ok(consulta.json.concedido_em);
+  assert.ok(consulta.json.revogado_em);
+  for (const [operacao, corpo] of [
+    ['ganhar', { pedido_id: 1, quantidade: 1 }],
+    ['resgatar', { quantidade: 1 }],
+  ]) {
+    const bloqueado = await chamar('PUT', rota + '/' + operacao, corpo);
+    assert.equal(bloqueado.status, 403);
+    assert.equal(bloqueado.json.erro.codigo, 'PROIBIDO');
+    assert.match(bloqueado.json.erro.mensagem, /consentimento ativo/);
+  }
+  assert.equal((await chamar('GET', rota)).json.pontos, saldo);
+  const reativado = await chamar('POST', rota + '/consentimento', { aceito: true });
+  assert.equal(reativado.status, 201);
+  assert.equal(reativado.json.ativo, true);
+  const historico = banco.prepare('SELECT revogado_em FROM fidelidade_consentimentos WHERE cliente_id = 1 ORDER BY id').all();
+  assert.deepEqual(historico.map(({ revogado_em }) => Boolean(revogado_em)), [true, false]);
+});
+
+test('31. cliente autenticado só pode gerenciar o próprio consentimento', async () => {
+  const email = 'titular-lgpd@teste.com';
+  const senha = '12345678';
+  assert.equal((await chamar('POST', '/usuarios', { nome: 'Titular', email, senha })).status, 201);
+  const cliente = await chamar('POST', '/clientes', { nome: 'Titular', email });
+  assert.equal(cliente.status, 201);
+  const sessao = await chamar('POST', '/auth/login', { email, senha }, false);
+  assert.equal(sessao.status, 200);
+  const tokenCliente = sessao.json.token;
+  const propria = `/clientes/${cliente.json.id}/fidelidade/consentimento`;
+  assert.equal((await chamar('POST', propria, { aceito: true }, tokenCliente)).status, 201);
+  assert.equal((await chamar('GET', propria, null, tokenCliente)).status, 200);
+  for (const metodo of ['GET', 'POST', 'DELETE']) {
+    const corpo = metodo === 'POST' ? { aceito: true } : null;
+    assert.equal((await chamar(metodo, '/clientes/1/fidelidade/consentimento', corpo, tokenCliente)).status, 403);
+  }
+  assert.equal((await chamar('DELETE', propria, null, tokenCliente)).status, 204);
+});
+
+test('32. cancelamento registra ator e transição uma vez, inclusive após reenvio', async () => {
+  const pedido = await chamar('POST', '/pedidos', {
+    cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: 1, quantidade: 1 }],
+  });
+  assert.equal(pedido.status, 201);
+  const id = pedido.json.id;
+  const rota = `/pedidos/${id}/status`;
+  assert.equal((await chamar('PUT', rota, { status: 'INVALIDO' })).status, 400);
+  assert.equal((await chamar('PUT', rota, { status: 'CANCELADO' }, false)).status, 401);
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    const cancelamento = await chamar('PUT', rota, { status: 'CANCELADO' });
+    assert.equal(cancelamento.status, 200);
+    assert.equal(cancelamento.json.status, 'CANCELADO');
+  }
+  const registros = banco.prepare("SELECT * FROM auditoria WHERE acao = 'CANCELAR_PEDIDO'").all();
+  assert.equal(registros.length, 1);
+  assert.equal(registros[0].usuario_id, 1);
+  assert.ok(registros[0].criado_em);
+  assert.deepEqual(JSON.parse(registros[0].dados), {
+    pedido_id: id, status_anterior: 'CRIADO', status: 'CANCELADO',
+  });
+});
+
+test('33. auditoria de login e pontos guarda somente o contexto esperado', () => {
+  const acessos = banco.prepare("SELECT * FROM auditoria WHERE acao = 'LOGIN' ORDER BY id LIMIT 2").all();
+  assert.deepEqual(acessos.map((registro) => ({
+    usuario_id: registro.usuario_id, dados: JSON.parse(registro.dados),
+  })), [
+    { usuario_id: 1, dados: { resultado: 'APROVADO' } },
+    { usuario_id: 1, dados: { resultado: 'RECUSADO' } },
+  ]);
+  const ajustes = banco.prepare("SELECT * FROM auditoria WHERE acao LIKE 'FIDELIDADE_%' ORDER BY id").all();
+  assert.equal(ajustes.length, 3);
+  assert.deepEqual(ajustes.map((registro) => {
+    const { pedido_id, ...dados } = JSON.parse(registro.dados);
+    assert.equal(Boolean(pedido_id), registro.acao === 'FIDELIDADE_GANHAR');
+    assert.ok(registro.criado_em);
+    return { acao: registro.acao, usuario_id: registro.usuario_id, ...dados };
+  }), [
+    { acao: 'FIDELIDADE_GANHAR', usuario_id: 1, cliente_id: 1, pontos: 2, saldo_apos: 2 },
+    { acao: 'FIDELIDADE_RESGATAR', usuario_id: 1, cliente_id: 1, pontos: 1, saldo_apos: 1 },
+    { acao: 'FIDELIDADE_GANHAR', usuario_id: 1, cliente_id: 1, pontos: 1, saldo_apos: 2 },
+  ]);
+});
+
+const caminhosRelatorios = [
+  '/relatorios/vendas-por-unidade',
+  '/relatorios/vendas-por-regiao',
+  '/relatorios/produtos-mais-consumidos',
+];
+let unidadesRelatorio;
+let produtosRelatorio;
+
+async function prepararVendas() {
+  const localizacao = 'Recife, PE';
+  unidadesRelatorio = [];
+  for (const nome of ['Recife Centro', 'Recife Bairro']) {
+    const unidade = await chamar('POST', '/unidades', { nome, localizacao });
+    assert.equal(unidade.status, 201);
+    unidadesRelatorio.push(unidade.json);
+  }
+  produtosRelatorio = [];
+  for (const produto of [
+    { nome: 'Queijo', preco: 10, unidade_id: unidadesRelatorio[0].id },
+    { nome: 'Bolo de rolo', preco: 7.5, unidade_id: unidadesRelatorio[1].id },
+    { nome: 'Rapadura', preco: 4 },
+  ]) {
+    const criado = await chamar('POST', '/produtos', { ...produto, estoque: 50 });
+    assert.equal(criado.status, 201);
+    produtosRelatorio.push(criado.json);
+  }
+  const [queijo, bolo, rapadura] = produtosRelatorio;
+  const pedido = await chamar('POST', '/pedidos', {
+    cliente_id: 1, canalPedido: 'WEB', itens: [
+      { produto_id: queijo.id, quantidade: 2 },
+      { produto_id: queijo.id, quantidade: 1 },
+      { produto_id: bolo.id, quantidade: 4 },
+      { produto_id: rapadura.id, quantidade: 1 },
+    ],
+  });
+  assert.equal(pedido.status, 201);
+  assert.equal((await chamar('PUT', `/pedidos/${pedido.json.id}/status`, { status: 'ENTREGUE' })).status, 200);
+  const cancelado = await chamar('POST', '/pedidos', {
+    cliente_id: 1, canalPedido: 'WEB', itens: [{ produto_id: queijo.id, quantidade: 8 }],
+  });
+  assert.equal(cancelado.status, 201);
+  assert.equal((await chamar('PUT', `/pedidos/${cancelado.json.id}/status`, { status: 'CANCELADO' })).status, 200);
+  // O preço atual é diferente do valor que foi registrado no item do pedido.
+  banco.prepare('UPDATE produtos SET preco = 99 WHERE id = ?').run(queijo.id);
+}
+
+test('34. vendas por unidade paginam por grupo e usam o preço registrado no pedido', async () => {
+  await prepararVendas();
+  const resposta = await chamar('GET', caminhosRelatorios[0] + '?page=2&limit=1');
+  assert.equal(resposta.status, 200);
+  assert.deepEqual(resposta.json, {
+    dados: [{
+      unidade_id: unidadesRelatorio[1].id, unidade: 'Recife Bairro',
+      pedidos: 1, quantidade: 4, valor_total: 30,
+    }],
+    pagina: 2, limite: 1, total: 3, totalPaginas: 3,
+  });
+  const vazia = await chamar('GET', caminhosRelatorios[0] + '?page=4&limit=1');
+  assert.equal(vazia.status, 200);
+  assert.deepEqual(vazia.json.dados, []);
+  assert.equal(vazia.json.total, 3);
+});
+
+test('35. vendas por região agregam unidades e contam cada pedido uma vez no grupo', async () => {
+  const resposta = await chamar('GET', caminhosRelatorios[1]);
+  assert.equal(resposta.status, 200);
+  assert.equal(resposta.json.total, 2);
+  assert.deepEqual(resposta.json.dados, [
+    { regiao: 'Recife, PE', pedidos: 1, quantidade: 7, valor_total: 60 },
+    { regiao: null, pedidos: 1, quantidade: 1, valor_total: 4 },
+  ]);
+});
+
+test('36. produtos mais consumidos ordenam a quantidade entregue e excluem cancelados', async () => {
+  const resposta = await chamar('GET', caminhosRelatorios[2]);
+  assert.equal(resposta.status, 200);
+  assert.deepEqual(resposta.json.dados, [1, 0, 2].map((indice, posicao) => ({
+    produto_id: produtosRelatorio[indice].id, produto: produtosRelatorio[indice].nome,
+    quantidade: [4, 3, 1][posicao],
+  })));
+});
+
+test('37. os três relatórios exigem autenticação e perfil de gestão', async () => {
+  const sessao = await chamar('POST', '/auth/login', {
+    email: 'titular-lgpd@teste.com', senha: '12345678',
+  }, false);
+  assert.equal(sessao.status, 200);
+  for (const rota of caminhosRelatorios) {
+    const semToken = await chamar('GET', rota, null, false);
+    assert.equal(semToken.status, 401);
+    assert.equal(semToken.json.erro.codigo, 'NAO_AUTORIZADO');
+    const proibido = await chamar('GET', rota, null, sessao.json.token);
+    assert.equal(proibido.status, 403);
+    assert.equal(proibido.json.erro.codigo, 'PROIBIDO');
+  }
 });

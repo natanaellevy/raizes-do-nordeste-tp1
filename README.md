@@ -138,10 +138,10 @@ npm ci
 npm test
 ```
 
-A suíte roda 27 testes com um servidor local e um SQLite temporário.
-Ela cobre o fluxo original, refresh e logout, cadastro e permissões de
-usuários, cardápio e estoque por unidade, e os erros 403, 404 e 400.
-A suíte prepara os próprios dados de teste.
+A suíte roda 37 testes com um servidor local e um SQLite temporário.
+Ela cobre o fluxo original, sessões, usuários, estoque por unidade,
+consentimento, auditoria e relatórios, incluindo erros de autenticação,
+permissão e validação. A suíte prepara os próprios dados de teste.
 
 ## Banco de dados
 
