@@ -1,21 +1,28 @@
 // Serviço de produtos: aqui fica a regra de negócio, longe da rota.
 const { erroValidacao, erroNaoEncontrado, erroConflito } = require('../utils/errors');
 
-function criarServicoProdutos(db) {
+function criarServicoProdutos(db, unidades) {
   const listar = (page, limit, offset) => {
     const total = db.prepare('SELECT COUNT(*) AS total FROM produtos').get().total;
     const linhas = db.prepare('SELECT * FROM produtos ORDER BY id LIMIT ? OFFSET ?').all(limit, offset);
     return { linhas, total };
   };
 
-  const criar = ({ nome, descricao, preco, unidade, artesao, estoque }) => {
+  const criar = ({ nome, descricao, preco, unidade, unidade_id, artesao, estoque }) => {
     if (!nome) throw erroValidacao('nome é obrigatório.');
     if (preco === undefined || Number.isNaN(Number(preco)) || Number(preco) < 0) {
       throw erroValidacao('preco deve ser um número maior ou igual a zero.');
     }
+    let unidadeId = null;
+    if (unidade_id != null) {
+      if (!Number.isSafeInteger(unidade_id) || unidade_id < 1) {
+        throw erroValidacao('unidade_id deve ser um inteiro positivo.');
+      }
+      unidadeId = unidades.buscarPorId(unidade_id).id;
+    }
     const r = db.prepare(
-      'INSERT INTO produtos (nome, descricao, preco, unidade, artesao, estoque) VALUES (?, ?, ?, ?, ?, ?)'
-    ).run(nome, descricao || null, Number(preco), unidade || null, artesao || null, estoque || 0);
+      'INSERT INTO produtos (nome, descricao, preco, unidade, unidade_id, artesao, estoque) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    ).run(nome, descricao || null, Number(preco), unidade || null, unidadeId, artesao || null, estoque || 0);
     return db.prepare('SELECT * FROM produtos WHERE id = ?').get(r.lastInsertRowid);
   };
 

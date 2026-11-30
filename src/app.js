@@ -23,15 +23,16 @@ const { openapi } = require('./swagger');
 
 function createApp(caminhoBanco) {
   const db = criarBanco(caminhoBanco || process.env.DB_PATH || './data/raizes.db');
+  const unidades = criarServicoUnidades(db);
   const servicos = {
-    produtos: criarServicoProdutos(db),
+    produtos: criarServicoProdutos(db, unidades),
     clientes: criarServicoClientes(db),
     pedidos: criarServicoPedidos(db),
     pagamentos: criarServicoPagamentos(db),
     artesaos: criarServicoArtesaos(db),
     feiras: criarServicoFeiras(db),
     posts: criarServicoPosts(db),
-    unidades: criarServicoUnidades(db),
+    unidades,
     usuarios: criarServicoUsuarios(db),
   };
   const controladores = criarControladores(db, servicos);

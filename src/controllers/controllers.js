@@ -99,6 +99,20 @@ function criarControladores(db, servicos) {
   };
 
   const unidades = {
+    listar: (req, res, next) => {
+      try {
+        const p = paginacao(req);
+        const { linhas, total } = servicos.unidades.listar(p.limit, p.offset);
+        return res.json(respostaPaginada(linhas, total, p));
+      } catch (e) { return next(e); }
+    },
+    cardapio: (req, res, next) => {
+      try {
+        const p = paginacao(req);
+        const { linhas, total } = servicos.unidades.cardapio(req.params.id, p.limit, p.offset);
+        return res.json(respostaPaginada(linhas, total, p));
+      } catch (e) { return next(e); }
+    },
     criar: (req, res, next) => {
       try {
         return res.status(201).json(servicos.unidades.criar(req.body));

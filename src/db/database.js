@@ -31,6 +31,7 @@ function criarBanco(caminho) {
       descricao TEXT,
       preco REAL NOT NULL CHECK (preco >= 0),
       unidade TEXT,
+      unidade_id INTEGER REFERENCES unidades(id),
       artesao TEXT,
       estoque INTEGER NOT NULL DEFAULT 0 CHECK (estoque >= 0),
       criado_em TEXT NOT NULL DEFAULT (datetime('now'))
@@ -131,6 +132,19 @@ function criarBanco(caminho) {
       criado_em TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const colunas = db.prepare('PRAGMA table_info(produtos)').all();
+    if (!colunas.some(({ name }) => name === 'unidade_id')) {
+      db.exec('ALTER TABLE produtos ADD COLUMN unidade_id INTEGER REFERENCES unidades(id)');
+    }
+    db.exec('CREATE INDEX IF NOT EXISTS produtos_unidade_id ON produtos(unidade_id)');
+    db.exec('COMMIT');
+  } catch (e) {
+    db.exec('ROLLBACK');
+    db.close();
+    throw e;
+  }
   return db;
 }
 

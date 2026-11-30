@@ -33,6 +33,8 @@ function criarRotas(controladores) {
   router.post('/artesaos', exigirPerfil('ADMIN', 'GERENTE'), controladores.artesaos.criar);
 
   // Unidades
+  router.get('/unidades', controladores.unidades.listar);
+  router.get('/unidades/:id/cardapio', controladores.unidades.cardapio);
   router.post('/unidades', exigirPerfil('ADMIN', 'GERENTE'), controladores.unidades.criar);
 
   // Feiras e posts

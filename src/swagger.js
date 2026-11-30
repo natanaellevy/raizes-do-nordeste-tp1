@@ -5,6 +5,21 @@ const erro = (description) => ({
   content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } },
 });
 const parametroId = { name: 'id', in: 'path', required: true, schema: { type: 'integer', minimum: 1 } };
+const parametrosPaginacao = [
+  { name: 'page', in: 'query', schema: { type: 'integer', minimum: 1, default: 1 } },
+  { name: 'limit', in: 'query', schema: { type: 'integer', minimum: 1, maximum: 100, default: 10 } },
+];
+const respostaLista = (description, item) => ({
+  description,
+  content: { 'application/json': { schema: {
+    type: 'object',
+    properties: {
+      dados: { type: 'array', items: { $ref: '#/components/schemas/' + item } },
+      pagina: { type: 'integer' }, limite: { type: 'integer' },
+      total: { type: 'integer' }, totalPaginas: { type: 'integer' },
+    },
+  } } },
+});
 const perfilUsuario = { type: 'string', enum: ['CLIENTE', 'GERENTE', 'ADMIN'] };
 const respostaUsuario = (description) => ({
   description,
@@ -69,6 +84,7 @@ const openapi = {
         properties: {
           id: { type: 'integer' }, nome: { type: 'string' }, descricao: { type: 'string' },
           preco: { type: 'number' }, unidade: { type: 'string' }, artesao: { type: 'string' },
+          unidade_id: { type: 'integer', minimum: 1, nullable: true, description: 'Loja que mantém o estoque deste produto.' },
           estoque: { type: 'integer' },
         },
       },
@@ -204,7 +220,7 @@ const openapi = {
     },
     '/produtos': {
       get: { summary: 'Lista produtos, com paginação ?page=1&limit=10', responses: { 200: { description: 'Lista paginada.' }, 401: { description: 'Sem token.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
-      post: { summary: 'Cria produto (ADMIN ou GERENTE)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Produto' } } } }, responses: { 201: { description: 'Produto criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 403: { description: 'Perfil sem permissão.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+      post: { summary: 'Cria produto (ADMIN ou GERENTE)', description: 'unidade_id vincula a loja; unidade preserva o texto de medida de venda.', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Produto' } } } }, responses: { 201: { description: 'Produto criado.' }, 404: erro('Unidade não encontrada.'), 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 403: { description: 'Perfil sem permissão.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/produtos/{id}/estoque': {
       post: { summary: 'Movimenta estoque (ENTRADA ou SAIDA)', parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'integer' } }], requestBody: { required: true, content: { 'application/json': { schema: { type: 'object', properties: { tipo: { type: 'string', enum: ['ENTRADA', 'SAIDA'] }, quantidade: { type: 'integer' } }, required: ['tipo', 'quantidade'] } } } }, responses: { 201: { description: 'Movimentação registrada, com saldo.' }, 409: { description: 'Estoque insuficiente.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
@@ -231,7 +247,22 @@ const openapi = {
       post: { summary: 'Alias sem acento de /artesãos (ADMIN ou GERENTE)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Artesao' } } } }, responses: { 201: { description: 'Artesão criado.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
     },
     '/unidades': {
+      get: {
+        summary: 'Lista unidades',
+        parameters: parametrosPaginacao,
+        responses: { 200: respostaLista('Unidades paginadas.', 'Unidade'), 401: erro('Token inválido ou ausente.') },
+      },
       post: { summary: 'Cria unidade (ADMIN ou GERENTE)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Unidade' } } } }, responses: { 201: { description: 'Unidade criada.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },
+    },
+    '/unidades/{id}/cardapio': {
+      get: {
+        summary: 'Lista produtos e estoque da unidade',
+        parameters: [parametroId, ...parametrosPaginacao],
+        responses: {
+          200: respostaLista('Produtos paginados com o estoque atual.', 'Produto'),
+          401: erro('Token inválido ou ausente.'), 404: erro('Unidade não encontrada.'),
+        },
+      },
     },
     '/feiras': {
       post: { summary: 'Cria feira, com a lista de artesãos participantes (ADMIN ou GERENTE)', requestBody: { required: true, content: { 'application/json': { schema: { $ref: '#/components/schemas/Feira' } } } }, responses: { 201: { description: 'Feira criada.' }, 400: { description: 'Dados inválidos.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } }, 404: { description: 'Artesão não encontrado.', content: { 'application/json': { schema: { $ref: '#/components/schemas/Erro' } } } } } },

@@ -18,7 +18,22 @@ function criarServicoUnidades(db) {
     return unidade;
   };
 
-  return { criar, buscarPorId };
+  const listar = (limit, offset) => {
+    const total = db.prepare('SELECT COUNT(*) AS total FROM unidades').get().total;
+    const linhas = db.prepare('SELECT * FROM unidades ORDER BY id LIMIT ? OFFSET ?').all(limit, offset);
+    return { linhas, total };
+  };
+
+  const cardapio = (id, limit, offset) => {
+    const unidade = buscarPorId(id);
+    const total = db.prepare('SELECT COUNT(*) AS total FROM produtos WHERE unidade_id = ?').get(unidade.id).total;
+    const linhas = db.prepare(
+      'SELECT * FROM produtos WHERE unidade_id = ? ORDER BY id LIMIT ? OFFSET ?'
+    ).all(unidade.id, limit, offset);
+    return { linhas, total };
+  };
+
+  return { criar, buscarPorId, listar, cardapio };
 }
 
 module.exports = { criarServicoUnidades };
